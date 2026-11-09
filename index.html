@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Somar Tap · Tu catálogo y tus pedidos en un solo link</title>
+  <meta name="description" content="Catálogo digital y pedidos para comercios de Honduras. Empieza gratis, recibe pedidos ordenados por WhatsApp y crece hasta un sistema completo con ticket y seguimiento.">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .hero { padding: 56px 0 40px; }
+    .hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; }
+    .eyebrow { display: inline-block; background: var(--accent-soft); color: var(--warn); font-weight: 700; font-size: .8rem; padding: 4px 12px; border-radius: 999px; margin-bottom: 14px; }
+    .hero p.lead { font-size: 1.15rem; color: var(--ink-2); max-width: 34ch; }
+    .hero .row { margin-top: 22px; }
+    .phone { background: var(--ink); border-radius: 32px; padding: 12px; max-width: 290px; margin: 0 auto; box-shadow: 0 30px 60px rgba(13,31,28,.25); }
+    .phone-screen { background: #fff; border-radius: 22px; overflow: hidden; }
+    .ph-head { background: var(--brand); color: #fff; padding: 18px 16px 14px; }
+    .ph-head small { opacity: .8; font-size: .72rem; }
+    .ph-head strong { display: block; font-size: 1.05rem; }
+    .ph-cats { display: flex; gap: 6px; padding: 10px 12px; overflow: hidden; }
+    .ph-cats span { font-size: .7rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #eef0ea; white-space: nowrap; }
+    .ph-cats span.on { background: var(--brand-soft); color: var(--brand-2); }
+    .ph-items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
+    .ph-item { border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+    .ph-item .img { height: 58px; border-radius: 8px; display: grid; place-items: center; font-size: 1.8rem; background: #f3efe4; }
+    .ph-item b { display: block; font-size: .72rem; margin-top: 6px; }
+    .ph-item em { font-style: normal; font-size: .72rem; color: var(--brand); font-weight: 800; }
+    .ph-cart { margin: 0 12px 14px; background: #25d366; color: #073b1d; font-weight: 800; font-size: .78rem; text-align: center; padding: 10px; border-radius: 12px; }
+
+    section { padding: 56px 0; }
+    .section-head { max-width: 640px; margin-bottom: 28px; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: s; }
+    .step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; margin-bottom: 12px; }
+    .rubros { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    .rubro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 10px; text-align: center; }
+    .rubro .ico { font-size: 1.8rem; }
+    .rubro b { display: block; margin-top: 6px; }
+    .rubro small { color: var(--ink-3); font-size: .75rem; }
+
+    .plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: stretch; }
+    .plan { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 18px; display: flex; flex-direction: column; }
+    .plan.pop { border: 2px solid var(--brand); position: relative; }
+    .plan.pop::before { content: 'Recomendado'; position: absolute; top: -12px; left: 18px; background: var(--brand); color: #fff; font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+    .plan .price { font-size: 1.9rem; font-weight: 800; margin: 6px 0 2px; }
+    .plan .price small { font-size: .85rem; color: var(--ink-3); font-weight: 600; }
+    .plan ul { list-style: none; padding: 0; margin: 14px 0 18px; font-size: .88rem; flex: 1; }
+    .plan li { padding: 5px 0 5px 22px; position: relative; }
+    .plan li::before { content: '✓'; position: absolute; left: 0; color: var(--brand); font-weight: 800; }
+    .note { margin-top: 16px; font-size: .85rem; color: var(--ink-3); }
+
+    .cta { background: var(--ink); color: #fff; border-radius: 22px; padding: 40px 28px; text-align: center; }
+    .cta p { color: #c7d2cf; }
+    footer { padding: 28px 0 40px; color: var(--ink-3); font-size: .85rem; }
+
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .plans { grid-template-columns: 1fr 1fr; }
+      .rubros { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .hero { padding-top: 32px; }
+      .steps, .plans { grid-template-columns: 1fr; }
+      section { padding: 40px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="./"><span class="logo-mark">⚡</span>Somar<b>Tap</b></a>
+      <nav>
+        <a class="btn btn-ghost btn-sm hide-sm" href="#planes">Planes</a>
+        <a class="btn btn-ghost btn-sm" href="ingresar.html">Ingresar</a>
+        <a class="btn btn-primary btn-sm" href="registro.html">Crear cuenta</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow">Hecho para comercios de Honduras</span>
+          <h1>Tu catálogo y tus pedidos en un solo link.</h1>
+          <p class="lead">Tus clientes ven tus productos, arman su pedido y te llega completo por WhatsApp. Sin comisiones por venta.</p>
+          <div class="row">
+            <a class="btn btn-primary" href="registro.html">Empezar gratis</a>
+            <a class="btn btn-ghost" href="#planes">Ver planes</a>
+          </div>
+          <p class="small muted" style="margin-top:14px">14 días del plan Negocio gratis · sin tarjeta</p>
+        </div>
+        <div aria-hidden="true">
+          <div class="phone"><div class="phone-screen">
+            <div class="ph-head"><small>somartap.com/baleadas-la-negra</small><strong>Baleadas La Negra</strong></div>
+            <div class="ph-cats"><span class="on">Baleadas</span><span>Bebidas</span><span>Postres</span></div>
+            <div class="ph-items">
+              <div class="ph-item"><div class="img">🌯</div><b>Baleada sencilla</b><em>L 25</em></div>
+              <div class="ph-item"><div class="img">🌯</div><b>Con todo</b><em>L 45</em></div>
+              <div class="ph-item"><div class="img">🥤</div><b>Refresco</b><em>L 20</em></div>
+              <div class="ph-item"><div class="img">🍮</div><b>Flan</b><em>L 35</em></div>
+            </div>
+            <div class="ph-cart">Enviar pedido por WhatsApp · L 90</div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <section style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Listo en 10 minutos, desde el celular</h2>
+          <p class="muted">No necesitas computadora ni saber de tecnología.</p>
+        </div>
+        <div class="steps">
+          <div class="step"><h3>Crea tu cuenta</h3><p class="muted small">Pon el nombre de tu negocio y elige tu link: somartap.com/tu-negocio.</p></div>
+          <div class="step"><h3>Sube tus productos</h3><p class="muted small">Foto, precio y descripción. Tallas, colores o extras según tu rubro.</p></div>
+          <div class="step"><h3>Comparte tu link</h3><p class="muted small">En tu estado de WhatsApp, Facebook o un QR en el mostrador. Los pedidos te llegan armados.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Se adapta a lo que vendes</h2>
+          <p class="muted">Eliges tu rubro y la app ajusta los campos, los pasos del pedido y el ticket.</p>
+        </div>
+        <div class="rubros" id="rubros"></div>
+      </div>
+    </section>
+
+    <section id="planes" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Planes en lempiras, sin comisión por venta</h2>
+          <p class="muted">Empieza gratis y sube de plan cuando lo necesites. Pagando el año completo te regalamos 2 meses.</p>
+        </div>
+        <div class="plans" id="plans"></div>
+        <p class="note">Si un plan pagado vence, tu tienda no se apaga: baja a Vitrina y sigues recibiendo pedidos por WhatsApp.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="cta">
+          <h2>Ordena tus ventas desde hoy</h2>
+          <p>Crea tu catálogo gratis y compártelo hoy mismo con tus clientes.</p>
+          <a class="btn btn-accent" href="registro.html">Crear mi catálogo gratis</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap spread">
+      <span>© <span id="year"></span> Somar Tap · Somar Labs</span>
+      <span>Hecho en Honduras 🇭🇳</span>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { db } from './assets/config.js';
+    import { RUBROS, money, esc } from './assets/lib.js';
+
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    document.getElementById('rubros').innerHTML = RUBROS.map(r =>
+      `<div class="rubro"><div class="ico">${r.icon}</div><b>${r.label}</b><small>${r.hint}</small></div>`).join('');
+
+    // Qué se muestra de cada plan en la página de inicio
+    const PLAN_COPY = {
+      vitrina:     { for: 'Para empezar a ordenarte', items: ['Catálogo con link y QR', 'Hasta 30 productos', 'Pedido armado a tu WhatsApp', 'Plantilla según tu rubro'] },
+      emprendedor: { for: 'Emprendedor de una persona', items: ['Hasta 200 productos', 'Tallas, colores y extras', 'Tu logo y colores, sin marca Somar', 'Pedidos guardados con estados', 'Ticket digital para el cliente'] },
+      negocio:     { for: 'Negocio con empleados', items: ['Productos ilimitados', 'Seguimiento del pedido en vivo', 'Ticket impreso 58/80 mm', '3 usuarios: caja, cocina, bodega', 'Clientes, puntos y cupones', 'Envíos por zona y reportes'] },
+      pro:         { for: 'Más volumen y sucursales', items: ['Todo lo de Negocio', 'Pantalla de cocina o despacho', 'Modo tótem en tablet', 'Inventario con alertas', '2 sucursales y 10 usuarios', 'Dominio propio'] },
+    };
+
+    const FALLBACK = [
+      { id: 'vitrina', name: 'Vitrina', price_month: 0 },
+      { id: 'emprendedor', name: 'Emprendedor', price_month: 199 },
+      { id: 'negocio', name: 'Negocio', price_month: 449 },
+      { id: 'pro', name: 'Pro', price_month: 899 },
+    ];
+
+    function renderPlans(plans) {
+      document.getElementById('plans').innerHTML = plans.map(p => {
+        const c = PLAN_COPY[p.id] || { for: '', items: [] };
+        const price = Number(p.price_month) === 0 ? 'Gratis' : `${money(p.price_month)} <small>/mes</small>`;
+        return `<div class="plan ${p.id === 'negocio' ? 'pop' : ''}">
+          <h3>${esc(p.name)}</h3>
+          <div class="muted small">${c.for}</div>
+          <div class="price">${price}</div>
+          <ul>${c.items.map(i => `<li>${i}</li>`).join('')}</ul>
+          <a class="btn ${p.id === 'negocio' ? 'btn-primary' : 'btn-ghost'} btn-block" href="registro.html">${Number(p.price_month) === 0 ? 'Empezar gratis' : 'Probar 14 días'}</a>
+        </div>`;
+      }).join('');
+    }
+
+    renderPlans(FALLBACK);
+    db.from('plans').select('id,name,price_month').order('sort_order')
+      .then(({ data }) => { if (data?.length) renderPlans(data); })
+      .catch(() => {});
+  </script>
+</body>
+</html>

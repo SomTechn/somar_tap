@@ -1,0 +1,70 @@
+# Somar Tap
+
+Catálogo digital y sistema de pedidos para comercios de Honduras, de cualquier rubro (comida, ropa, zapatos, accesorios, servicios). Empieza gratis como catálogo con pedido por WhatsApp y crece hasta un sistema completo con ticket y seguimiento.
+
+Parte de **Somar Labs**. Plan del producto y modelo de monetización: ver el documento "Somar Tap — Plan del producto y modelo de monetización".
+
+## Stack
+
+- HTML, CSS y JavaScript puro (sin frameworks ni build)
+- Supabase: Auth (correo y contraseña), Postgres con RLS, Storage
+- Vercel con despliegue automático desde GitHub
+
+## Estructura
+
+```
+index.html        Página de inicio con planes
+registro.html     Crear cuenta + negocio (14 días de prueba del plan Negocio)
+ingresar.html     Iniciar sesión y recuperar contraseña
+panel.html        Panel del comercio: plan, pago con comprobante, datos del negocio
+admin.html        Super-admin de Somar: aprobar pagos, comercios, planes
+assets/config.js  ÚNICA conexión a Supabase + cuentas de pago de Somar
+assets/lib.js     Utilidades compartidas
+assets/app.css    Estilos
+supabase/migrations/  Esquema de base de datos en orden
+```
+
+## Planes
+
+| Plan | Mensual | Anual |
+| --- | --- | --- |
+| Vitrina | Gratis | — |
+| Emprendedor | L199 | L1,990 |
+| Negocio | L449 (fundador L349) | L4,490 |
+| Pro | L899 | L8,990 |
+
+Los planes viven en la tabla `plans`. La función `plan_allows(business_id, feature)` decide qué módulos están activos; úsala también en las reglas RLS de las tablas nuevas para que el límite no se pueda saltar desde el navegador.
+
+## Cómo funciona el cobro
+
+1. El comercio paga por transferencia, depósito o Tigo Money y sube el comprobante desde su panel.
+2. El monto lo calcula el servidor (`submit_payment`), no el navegador.
+3. El super-admin aprueba en `admin.html` (`approve_payment`): el plan se activa y el período se extiende desde la fecha mayor entre hoy y el vencimiento actual.
+4. Si el plan vence, hay 5 días de gracia y luego el comercio baja a Vitrina sin perder datos.
+
+## Hacer super-admin a un usuario
+
+Después de registrarte, en el SQL Editor de Supabase:
+
+```sql
+insert into public.platform_admins (user_id)
+select id from auth.users where email = 'tu@correo.com';
+```
+
+## Configuración
+
+Edita `assets/config.js`:
+
+- `SUPABASE_URL` y `SUPABASE_KEY` (publishable key del proyecto)
+- `PAYMENT_ACCOUNTS` con tus cuentas reales de cobro
+- `supportWhatsapp`
+
+En Supabase → Authentication → URL Configuration, agrega tu dominio (por ejemplo `https://somartap.com`) en Site URL y en Redirect URLs.
+
+## Hoja de ruta
+
+- [x] Fase 0 · Base: registro, login, planes, pagos, super-admin
+- [ ] Fase 1 · Vitrina: productos, catálogo público por slug con QR, pedido por WhatsApp
+- [ ] Fase 2 · Emprendedor: variantes, pedidos con estados, ticket digital
+- [ ] Fase 3 · Negocio: seguimiento en vivo, ticket térmico, roles, clientes y puntos, envíos, reportes
+- [ ] Fase 4 · Pro: pantalla de cocina, modo tótem, inventario, sucursales

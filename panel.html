@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi panel · Somar Tap</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .page { padding-top: 24px; padding-bottom: 56px; }
+    .layout { display: grid; grid-template-columns: 1.1fr .9fr; gap: 16px; align-items: start; }
+    .biz-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .biz-logo { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; color: #fff; flex: none; }
+    .biz-head h1 { font-size: 1.5rem; margin: 0; }
+    .link-box { display: flex; align-items: center; gap: 8px; background: var(--brand-soft); border-radius: var(--radius-sm); padding: 8px 8px 8px 12px; margin-top: 4px; }
+    .link-box code { flex: 1; font-family: inherit; font-weight: 700; color: var(--brand-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .plan-now { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .plan-now .name { font-size: 1.6rem; font-weight: 800; }
+    .meter { height: 8px; background: #eceee8; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; }
+    .meter span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+    .plan-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .plan-pick label.choice { align-items: flex-start; text-align: left; padding: 12px; font-size: .9rem; }
+    .plan-pick .choice b { display: block; font-size: .95rem; }
+    .plan-pick .choice small { display: block; font-weight: 600; color: var(--ink-3); }
+    .seg { display: inline-flex; background: #eceee8; border-radius: 999px; padding: 3px; }
+    .seg label { padding: 6px 14px; border-radius: 999px; font-size: .85rem; font-weight: 700; cursor: pointer; }
+    .seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .seg label:has(input:checked) { background: #fff; box-shadow: var(--shadow); }
+    .total { display: flex; justify-content: space-between; align-items: baseline; background: #fafaf7; border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 12px 14px; margin: 14px 0; }
+    .total b { font-size: 1.4rem; }
+    .account { background: #fafaf7; border-radius: var(--radius-sm); padding: 10px 12px; font-size: .85rem; margin-top: 6px; }
+    .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .color-row { display: flex; gap: 8px; align-items: center; }
+    .color-row input[type=color] { width: 46px; height: 46px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); padding: 3px; background: #fff; cursor: pointer; }
+    .soon { border-style: dashed; background: transparent; box-shadow: none; }
+    .loading { min-height: 60dvh; display: grid; place-items: center; color: var(--ink-3); }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .plan-pick { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="panel.html"><span class="logo-mark">⚡</span>Somar<b>Tap</b></a>
+      <nav>
+        <a class="btn btn-ghost btn-sm hidden" id="adminLink" href="admin.html">Super-admin</a>
+        <button class="btn btn-ghost btn-sm" id="logout" type="button">Salir</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <div class="loading" id="loading"><span class="row"><span class="spinner"></span> Cargando tu panel…</span></div>
+
+    <!-- Paso final del registro (si confirmó el correo antes de crear el negocio) -->
+    <div class="wrap-narrow hidden" id="onboarding" style="margin:0 auto">
+      <div class="card">
+        <h1 style="font-size:1.5rem">Último paso: tu negocio</h1>
+        <p class="muted">Confirma los datos para crear tu catálogo.</p>
+        <div id="obAlert" class="alert hidden" role="alert"></div>
+        <form id="obForm" novalidate>
+          <div class="field"><label for="obName">Nombre del negocio</label><input class="input" id="obName" required maxlength="80"></div>
+          <div class="field">
+            <label for="obSlug">Tu link</label>
+            <div class="input-group"><span class="prefix">somartap.com/</span><input class="input" id="obSlug" required maxlength="40" autocapitalize="none"></div>
+          </div>
+          <div class="field"><label>¿Qué vendes?</label><div class="choice-grid" id="obRubros"></div></div>
+          <div class="field">
+            <label for="obWhats">WhatsApp de pedidos</label>
+            <div class="input-group"><span class="prefix">+504</span><input class="input" id="obWhats" inputmode="numeric" maxlength="9" required></div>
+          </div>
+          <button class="btn btn-primary btn-block" id="obBtn" type="submit">Crear mi negocio</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="hidden" id="dashboard">
+      <div id="welcome" class="alert alert-ok hidden">¡Listo! Tu negocio quedó creado con 14 días del plan Negocio gratis.</div>
+
+      <div class="biz-head">
+        <div class="biz-logo" id="bizLogo">🏪</div>
+        <div style="min-width:0;flex:1">
+          <h1 id="bizName"></h1>
+          <div class="link-box">
+            <code id="bizLink"></code>
+            <button class="btn btn-ghost btn-sm" id="copyLink" type="button">Copiar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div>
+          <!-- Plan actual -->
+          <div class="card">
+            <div class="card-head"><h3>Tu plan</h3><span id="planBadge"></span></div>
+            <div class="plan-now"><span class="name" id="planName"></span><span class="muted" id="planSub"></span></div>
+            <div id="trialMeter" class="hidden"><div class="meter"><span id="meterFill"></span></div><div class="small muted" id="trialText"></div></div>
+            <div id="pendingNote" class="alert alert-warn hidden" style="margin:14px 0 0"></div>
+          </div>
+
+          <!-- Pagar plan -->
+          <div class="card" id="payCard">
+            <div class="card-head"><h3>Activar o renovar plan</h3></div>
+            <form id="payForm" novalidate>
+              <div class="field">
+                <div class="plan-pick" id="planPick"></div>
+              </div>
+              <div class="field">
+                <div class="seg">
+                  <label><input type="radio" name="period" value="mensual" checked>Mensual</label>
+                  <label><input type="radio" name="period" value="anual">Anual · 2 meses gratis</label>
+                </div>
+              </div>
+              <div class="total"><span class="muted">Total a pagar</span><b id="payTotal">L 0</b></div>
+
+              <div class="field">
+                <label for="payMethod">¿Cómo pagaste?</label>
+                <select class="input" id="payMethod"></select>
+                <div class="account" id="accountInfo"></div>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="payRef">Número de referencia</label>
+                  <input class="input" id="payRef" maxlength="60" placeholder="Opcional">
+                </div>
+                <div class="field">
+                  <label for="payFile">Foto del comprobante</label>
+                  <input class="input" id="payFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" id="payBtn" type="submit">Enviar comprobante</button>
+              <p class="small muted" style="margin:10px 0 0">Revisamos tu pago y activamos el plan, normalmente el mismo día.</p>
+            </form>
+          </div>
+
+          <!-- Historial -->
+          <div class="card">
+            <div class="card-head"><h3>Mis pagos</h3></div>
+            <div id="payments"></div>
+          </div>
+        </div>
+
+        <div>
+          <!-- Datos del negocio -->
+          <div class="card">
+            <div class="card-head"><h3>Datos del negocio</h3></div>
+            <form id="bizForm" novalidate>
+              <div class="field"><label for="fName">Nombre</label><input class="input" id="fName" required maxlength="80"></div>
+              <div class="field"><label for="fRubro">Rubro</label><select class="input" id="fRubro"></select></div>
+              <div class="field">
+                <label for="fWhats">WhatsApp de pedidos</label>
+                <div class="input-group"><span class="prefix">+504</span><input class="input" id="fWhats" inputmode="numeric" maxlength="9" required></div>
+              </div>
+              <div class="field"><label for="fDesc">Descripción corta</label><textarea class="input" id="fDesc" maxlength="240" placeholder="Ej: Las mejores baleadas de Choloma desde 2010"></textarea></div>
+              <div class="field"><label for="fAddr">Dirección</label><input class="input" id="fAddr" maxlength="160" placeholder="Barrio, calle, referencia"></div>
+              <div class="colors field">
+                <div><label for="fColor1">Color principal</label><div class="color-row"><input type="color" id="fColor1"><span class="small muted" id="fColor1Txt"></span></div></div>
+                <div><label for="fColor2">Color de acento</label><div class="color-row"><input type="color" id="fColor2"><span class="small muted" id="fColor2Txt"></span></div></div>
+              </div>
+              <button class="btn btn-primary btn-block" id="bizBtn" type="submit">Guardar cambios</button>
+            </form>
+          </div>
+
+          <div class="card soon">
+            <h3>Próximamente en tu panel</h3>
+            <p class="muted small" style="margin:0">Productos y categorías, tu catálogo público con QR y los pedidos por WhatsApp.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db, PAYMENT_ACCOUNTS, APP } from './assets/config.js';
+    import { $, RUBROS, METHOD_LABEL, money, fmtDate, daysLeft, esc, slugify, friendlyError, toast, setBusy, requireUser, getMyBusiness, signOut } from './assets/lib.js';
+
+    const user = await requireUser();
+    let biz = null, plans = [], sub = null, payments = [];
+
+    $('#logout').onclick = signOut;
+
+    try {
+      biz = await getMyBusiness(user.id);
+    } catch (err) {
+      $('#loading').innerHTML = `<div class="alert alert-bad">${esc(friendlyError(err))}</div>`;
+      throw err;
+    }
+
+    db.rpc('is_platform_admin').then(({ data }) => { if (data) $('#adminLink').classList.remove('hidden'); });
+
+    if (!biz) showOnboarding(); else await showDashboard();
+
+    // ------------------------------------------------------------------
+    // Registro pendiente (usuario confirmó correo antes de crear negocio)
+    // ------------------------------------------------------------------
+    function showOnboarding() {
+      $('#loading').classList.add('hidden');
+      $('#onboarding').classList.remove('hidden');
+      const pb = user.user_metadata?.pending_business || {};
+      $('#obName').value = pb.name || '';
+      $('#obSlug').value = pb.slug || '';
+      $('#obWhats').value = (pb.whatsapp || '').replace(/^504/, '');
+      $('#obRubros').innerHTML = RUBROS.map(r => `
+        <label class="choice"><input type="radio" name="obRubro" value="${r.id}" ${r.id === (pb.rubro || 'comida') ? 'checked' : ''}>
+        <span class="ico">${r.icon}</span>${r.label}</label>`).join('');
+      $('#obName').addEventListener('input', () => { if (!pb.slug) $('#obSlug').value = slugify($('#obName').value); });
+
+      $('#obForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('#obBtn');
+        setBusy(btn, true, 'Creando…');
+        const whats = '504' + $('#obWhats').value.replace(/\D/g, '');
+        const { error } = await db.rpc('register_business', {
+          p_name: $('#obName').value.trim(),
+          p_slug: slugify($('#obSlug').value),
+          p_rubro: document.querySelector('input[name=obRubro]:checked').value,
+          p_whatsapp: whats,
+        });
+        if (error) {
+          const a = $('#obAlert'); a.textContent = friendlyError(error); a.className = 'alert alert-bad';
+          setBusy(btn, false); return;
+        }
+        location.replace('panel.html?bienvenida=1');
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // Panel principal
+    // ------------------------------------------------------------------
+    async function showDashboard() {
+      const [plansRes, subRes, effRes, payRes] = await Promise.all([
+        db.from('plans').select('*').order('sort_order'),
+        db.from('subscriptions').select('*').eq('business_id', biz.id).maybeSingle(),
+        db.rpc('effective_plan', { p_business_id: biz.id }),
+        db.from('payments').select('*').eq('business_id', biz.id).order('created_at', { ascending: false }),
+      ]);
+      plans = plansRes.data || [];
+      sub = subRes.data;
+      payments = payRes.data || [];
+      const effective = effRes.data || 'vitrina';
+
+      $('#loading').classList.add('hidden');
+      $('#dashboard').classList.remove('hidden');
+      if (new URLSearchParams(location.search).has('bienvenida')) {
+        $('#welcome').classList.remove('hidden');
+        history.replaceState(null, '', 'panel.html');
+      }
+
+      renderHeader();
+      renderPlan(effective);
+      renderPayForm(effective);
+      renderPayments();
+      fillBizForm();
+    }
+
+    function renderHeader() {
+      $('#bizName').textContent = biz.name;
+      $('#bizLink').textContent = `${APP.domain}/${biz.slug}`;
+      const logo = $('#bizLogo');
+      logo.style.background = biz.primary_color;
+      logo.innerHTML = biz.logo_url
+        ? `<img src="${esc(biz.logo_url)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:14px">`
+        : (RUBROS.find(r => r.id === biz.rubro)?.icon || '🏪');
+      $('#copyLink').onclick = async () => {
+        try { await navigator.clipboard.writeText(`https://${APP.domain}/${biz.slug}`); toast('Link copiado'); }
+        catch { toast('No se pudo copiar', 'bad'); }
+      };
+    }
+
+    function renderPlan(effective) {
+      const plan = plans.find(p => p.id === effective);
+      $('#planName').textContent = plan?.name || 'Vitrina';
+      const badge = $('#planBadge'), sub2 = $('#planSub');
+      $('#trialMeter').classList.add('hidden');
+
+      const trialOn = sub?.status === 'trial' && new Date(sub.trial_ends_at) > new Date();
+      const activeOn = sub?.status === 'active' && sub.current_period_end;
+
+      if (trialOn) {
+        const left = daysLeft(sub.trial_ends_at);
+        badge.innerHTML = `<span class="badge badge-warn">Prueba gratis</span>`;
+        sub2.textContent = `hasta el ${fmtDate(sub.trial_ends_at)}`;
+        $('#trialMeter').classList.remove('hidden');
+        $('#meterFill').style.width = Math.max(4, Math.min(100, (left / 14) * 100)) + '%';
+        $('#trialText').textContent = left <= 1 ? 'Tu prueba termina hoy. Elige un plan para no perder funciones.' : `Te quedan ${left} días de prueba.`;
+      } else if (activeOn && effective !== 'vitrina') {
+        const end = new Date(sub.current_period_end);
+        const late = end < new Date();
+        badge.innerHTML = late ? `<span class="badge badge-bad">Vencido · en gracia</span>` : `<span class="badge badge-ok">Activo</span>`;
+        sub2.textContent = late ? `venció el ${fmtDate(end)}; tienes 5 días para renovar` : `pagado hasta el ${fmtDate(end)}`;
+      } else {
+        badge.innerHTML = `<span class="badge badge-gray">Gratis</span>`;
+        sub2.textContent = 'catálogo y pedido por WhatsApp';
+      }
+
+      const pending = payments.find(p => p.status === 'pendiente');
+      const note = $('#pendingNote');
+      if (pending) {
+        const pn = plans.find(p => p.id === pending.plan_id)?.name || pending.plan_id;
+        note.textContent = `Pago en revisión: ${pn} ${pending.period}, ${money(pending.amount)}. Te avisamos al activarlo.`;
+        note.classList.remove('hidden');
+      } else note.classList.add('hidden');
+    }
+
+    function priceFor(planId, period) {
+      const p = plans.find(x => x.id === planId);
+      if (!p) return 0;
+      if (sub?.founder_price && planId === 'negocio') return period === 'anual' ? 3490 : 349;
+      return period === 'anual' ? Number(p.price_year) : Number(p.price_month);
+    }
+
+    function renderPayForm(effective) {
+      const paid = plans.filter(p => Number(p.price_month) > 0);
+      const preferred = paid.some(p => p.id === effective) ? effective : 'negocio';
+      $('#planPick').innerHTML = paid.map(p => `
+        <label class="choice">
+          <input type="radio" name="plan" value="${p.id}" ${p.id === preferred ? 'checked' : ''}>
+          <b>${esc(p.name)}</b><small>${money(priceFor(p.id, 'mensual'))}/mes</small>
+        </label>`).join('');
+
+      $('#payMethod').innerHTML = PAYMENT_ACCOUNTS.map(a => `<option value="${a.method}">${esc(a.label)}</option>`).join('');
+      const updateAccount = () => {
+        const a = PAYMENT_ACCOUNTS.find(x => x.method === $('#payMethod').value);
+        $('#accountInfo').textContent = a?.detail || '';
+      };
+      const updateTotal = () => {
+        const plan = document.querySelector('input[name=plan]:checked')?.value;
+        const period = document.querySelector('input[name=period]:checked').value;
+        $('#payTotal').textContent = money(priceFor(plan, period));
+      };
+      $('#payMethod').onchange = updateAccount;
+      $('#payForm').addEventListener('change', updateTotal);
+      updateAccount(); updateTotal();
+
+      const hasPending = payments.some(p => p.status === 'pendiente');
+      $('#payBtn').disabled = hasPending;
+      if (hasPending) $('#payBtn').textContent = 'Tienes un pago en revisión';
+
+      $('#payForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = $('#payFile').files[0];
+        if (!file && !$('#payRef').value.trim()) return toast('Sube la foto del comprobante o escribe la referencia', 'bad');
+        if (file && file.size > 4 * 1024 * 1024) return toast('El comprobante pesa más de 4 MB', 'bad');
+
+        const btn = $('#payBtn');
+        setBusy(btn, true, 'Enviando…');
+        try {
+          let path = null;
+          if (file) {
+            const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+            path = `${biz.id}/${Date.now()}.${ext}`;
+            const up = await db.storage.from('receipts').upload(path, file, { contentType: file.type, upsert: false });
+            if (up.error) throw up.error;
+          }
+          const { error } = await db.rpc('submit_payment', {
+            p_plan_id: document.querySelector('input[name=plan]:checked').value,
+            p_period: document.querySelector('input[name=period]:checked').value,
+            p_method: $('#payMethod').value,
+            p_reference: $('#payRef').value.trim() || null,
+            p_receipt_path: path,
+          });
+          if (error) throw error;
+          toast('Comprobante enviado. Lo revisamos pronto.');
+          setTimeout(() => location.reload(), 900);
+        } catch (err) {
+          toast(friendlyError(err), 'bad');
+          setBusy(btn, false);
+        }
+      });
+    }
+
+    function renderPayments() {
+      if (!payments.length) { $('#payments').innerHTML = '<p class="muted small" style="margin:0">Aún no has hecho pagos.</p>'; return; }
+      const badge = { pendiente: 'badge-warn', aprobado: 'badge-ok', rechazado: 'badge-bad' };
+      $('#payments').innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th></tr></thead>
+        <tbody>${payments.map(p => `<tr>
+          <td>${fmtDate(p.created_at)}</td>
+          <td>${esc(plans.find(x => x.id === p.plan_id)?.name || p.plan_id)} <span class="muted small">${p.period}</span></td>
+          <td>${money(p.amount)}</td>
+          <td><span class="badge ${badge[p.status]}">${p.status}</span>${p.status === 'rechazado' && p.admin_note ? `<div class="small muted">${esc(p.admin_note)}</div>` : ''}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function fillBizForm() {
+      $('#fName').value = biz.name;
+      $('#fRubro').innerHTML = RUBROS.map(r => `<option value="${r.id}" ${r.id === biz.rubro ? 'selected' : ''}>${r.icon} ${r.label}</option>`).join('');
+      $('#fWhats').value = biz.whatsapp.replace(/^504/, '');
+      $('#fDesc').value = biz.description || '';
+      $('#fAddr').value = biz.address || '';
+      for (const [id, val] of [['fColor1', biz.primary_color], ['fColor2', biz.accent_color]]) {
+        $('#' + id).value = val;
+        $('#' + id + 'Txt').textContent = val;
+        $('#' + id).oninput = (e) => { $('#' + id + 'Txt').textContent = e.target.value; };
+      }
+
+      $('#bizForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const whats = $('#fWhats').value.replace(/\D/g, '');
+        if (whats.length !== 8) return toast('El WhatsApp debe tener 8 dígitos', 'bad');
+        const btn = $('#bizBtn');
+        setBusy(btn, true, 'Guardando…');
+        const { data, error } = await db.from('businesses').update({
+          name: $('#fName').value.trim(),
+          rubro: $('#fRubro').value,
+          whatsapp: '504' + whats,
+          description: $('#fDesc').value.trim() || null,
+          address: $('#fAddr').value.trim() || null,
+          primary_color: $('#fColor1').value,
+          accent_color: $('#fColor2').value,
+        }).eq('id', biz.id).select().single();
+        setBusy(btn, false);
+        if (error) return toast(friendlyError(error), 'bad');
+        biz = data;
+        renderHeader();
+        toast('Cambios guardados');
+      });
+    }
+  </script>
+</body>
+</html>

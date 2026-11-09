@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super-admin · Somar Tap</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d1f1c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .topbar { background: var(--ink); border-bottom: 0; }
+    .topbar .logo { color: #fff; }
+    .topbar .btn-ghost { color: #fff; border-color: rgba(255,255,255,.25); }
+    .topbar .btn-ghost:hover { background: rgba(255,255,255,.08); }
+    .page { padding-top: 24px; padding-bottom: 56px; }
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+    .stat b { display: block; font-size: 1.6rem; font-weight: 800; }
+    .stat span { font-size: .8rem; color: var(--ink-3); font-weight: 600; }
+    .stat.hot { border-color: var(--accent); background: var(--accent-soft); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; color: var(--ink-2); }
+    .tab[aria-selected=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .tab .count { background: var(--accent); color: var(--ink); border-radius: 999px; padding: 0 7px; margin-left: 6px; font-size: .75rem; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .empty { padding: 28px 0; text-align: center; color: var(--ink-3); }
+    .gate { min-height: 60dvh; display: grid; place-items: center; text-align: center; }
+    @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="admin.html"><span class="logo-mark">⚡</span>Somar Tap · Admin</a>
+      <nav>
+        <a class="btn btn-ghost btn-sm" href="panel.html">Mi panel</a>
+        <button class="btn btn-ghost btn-sm" id="logout" type="button">Salir</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <div class="gate" id="gate"><span class="row"><span class="spinner"></span> Verificando acceso…</span></div>
+
+    <div class="hidden" id="app">
+      <div class="stats" id="stats"></div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="pending" aria-selected="true">Pagos por revisar<span class="count" id="pendingCount">0</span></button>
+        <button class="tab" role="tab" data-tab="businesses" aria-selected="false">Comercios</button>
+        <button class="tab" role="tab" data-tab="history" aria-selected="false">Historial de pagos</button>
+      </div>
+
+      <div class="card" id="view"></div>
+    </div>
+  </main>
+
+  <div class="modal-bg hidden" id="modal"><div class="modal" role="dialog" aria-modal="true" id="modalBody"></div></div>
+
+  <script type="module">
+    import { db } from './assets/config.js';
+    import { $, $$, RUBROS, METHOD_LABEL, money, fmtDate, esc, friendlyError, toast, setBusy, requireUser, signOut } from './assets/lib.js';
+
+    await requireUser();
+    $('#logout').onclick = signOut;
+
+    const { data: isAdmin } = await db.rpc('is_platform_admin');
+    if (!isAdmin) {
+      $('#gate').innerHTML = `<div><h2>Sin acceso</h2><p class="muted">Esta página es solo para el equipo de Somar.</p><a class="btn btn-primary" href="panel.html">Ir a mi panel</a></div>`;
+      throw new Error('no admin');
+    }
+    $('#gate').classList.add('hidden');
+    $('#app').classList.remove('hidden');
+
+    let plans = [], businesses = [], payments = [], tab = 'pending';
+
+    function effectivePlan(s) {
+      if (!s) return 'vitrina';
+      if (s.status === 'trial' && new Date(s.trial_ends_at) > new Date()) return 'negocio';
+      if (s.status === 'active' && s.current_period_end && new Date(s.current_period_end).getTime() + 5 * 86400000 > Date.now()) return s.plan_id;
+      return 'vitrina';
+    }
+    const planName = (id) => plans.find(p => p.id === id)?.name || id;
+    const waLink = (n, text = '') => `https://wa.me/${n}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+
+    async function load() {
+      const [p, b, pay] = await Promise.all([
+        db.from('plans').select('*').order('sort_order'),
+        db.from('businesses').select('*, subscriptions(*)').order('created_at', { ascending: false }),
+        db.from('payments').select('*, businesses(name, slug, whatsapp)').order('created_at', { ascending: false }).limit(300),
+      ]);
+      for (const r of [p, b, pay]) if (r.error) { toast(friendlyError(r.error), 'bad'); }
+      plans = p.data || []; businesses = b.data || []; payments = pay.data || [];
+      renderStats();
+      render();
+    }
+
+    function renderStats() {
+      const subs = businesses.map(b => b.subscriptions);
+      const trial = subs.filter(s => s?.status === 'trial' && new Date(s.trial_ends_at) > new Date()).length;
+      const paying = businesses.filter(b => b.subscriptions?.status === 'active' && effectivePlan(b.subscriptions) !== 'vitrina');
+      const mrr = paying.reduce((sum, b) => {
+        const s = b.subscriptions, plan = plans.find(x => x.id === s.plan_id);
+        if (!plan) return sum;
+        return sum + (s.founder_price && s.plan_id === 'negocio' ? 349 : Number(plan.price_month));
+      }, 0);
+      const pending = payments.filter(x => x.status === 'pendiente').length;
+      $('#pendingCount').textContent = pending;
+      $('#stats').innerHTML = [
+        ['Comercios', businesses.length],
+        ['En prueba', trial],
+        ['Pagando', paying.length],
+        ['Ingreso mensual', money(mrr)],
+        ['Pagos por revisar', pending, pending > 0],
+      ].map(([l, v, hot]) => `<div class="stat ${hot ? 'hot' : ''}"><b>${v}</b><span>${l}</span></div>`).join('');
+    }
+
+    $$('.tab').forEach(t => t.onclick = () => {
+      tab = t.dataset.tab;
+      $$('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
+      render();
+    });
+
+    function render() {
+      if (tab === 'pending') renderPayments(payments.filter(p => p.status === 'pendiente'), true);
+      if (tab === 'history') renderPayments(payments.filter(p => p.status !== 'pendiente'), false);
+      if (tab === 'businesses') renderBusinesses();
+    }
+
+    // ----------------------------- Pagos -----------------------------
+    function renderPayments(list, actionable) {
+      if (!list.length) { $('#view').innerHTML = `<div class="empty">${actionable ? 'No hay pagos por revisar 🎉' : 'Sin pagos revisados todavía.'}</div>`; return; }
+      const badge = { pendiente: 'badge-warn', aprobado: 'badge-ok', rechazado: 'badge-bad' };
+      $('#view').innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Fecha</th><th>Comercio</th><th>Plan</th><th>Monto</th><th>Método</th><th>Comprobante</th><th>${actionable ? 'Acción' : 'Estado'}</th></tr></thead>
+        <tbody>${list.map(p => `<tr>
+          <td>${fmtDate(p.created_at)}</td>
+          <td><b>${esc(p.businesses?.name)}</b><div class="small muted">/${esc(p.businesses?.slug)}</div></td>
+          <td>${esc(planName(p.plan_id))}<div class="small muted">${p.period}</div></td>
+          <td><b>${money(p.amount)}</b></td>
+          <td>${METHOD_LABEL[p.method] || p.method}${p.reference ? `<div class="small muted">Ref: ${esc(p.reference)}</div>` : ''}</td>
+          <td>${p.receipt_path ? `<button class="btn btn-ghost btn-sm" data-receipt="${esc(p.receipt_path)}">Ver</button>` : '<span class="muted small">—</span>'}</td>
+          <td>${actionable
+            ? `<div class="actions"><button class="btn btn-ok btn-sm" data-approve="${p.id}">Aprobar</button><button class="btn btn-danger btn-sm" data-reject="${p.id}">Rechazar</button></div>`
+            : `<span class="badge ${badge[p.status]}">${p.status}</span>${p.admin_note ? `<div class="small muted">${esc(p.admin_note)}</div>` : ''}`}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+
+      $$('[data-receipt]').forEach(b => b.onclick = () => openReceipt(b.dataset.receipt));
+      $$('[data-approve]').forEach(b => b.onclick = () => approve(b.dataset.approve, b));
+      $$('[data-reject]').forEach(b => b.onclick = () => reject(b.dataset.reject));
+    }
+
+    async function openReceipt(path) {
+      const w = window.open('', '_blank');
+      const { data, error } = await db.storage.from('receipts').createSignedUrl(path, 300);
+      if (error) { w?.close(); return toast(friendlyError(error), 'bad'); }
+      if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+    }
+
+    async function approve(id, btn) {
+      const pay = payments.find(p => p.id === id);
+      if (!confirm(`¿Aprobar ${money(pay.amount)} de ${pay.businesses?.name} y activar ${planName(pay.plan_id)} ${pay.period}?`)) return;
+      setBusy(btn, true, '…');
+      const { data, error } = await db.rpc('approve_payment', { p_payment_id: id, p_note: null });
+      if (error) { setBusy(btn, false); return toast(friendlyError(error), 'bad'); }
+      toast('Plan activado');
+      const msg = `¡Hola! Tu plan ${planName(pay.plan_id)} de Somar Tap ya está activo hasta el ${fmtDate(data.current_period_end)}. ¡Gracias por tu pago!`;
+      openModal(`<h3>Pago aprobado</h3><p class="muted">¿Avisar al comercio por WhatsApp?</p>
+        <div class="modal-actions"><button class="btn btn-ghost" data-close>Cerrar</button>
+        <a class="btn btn-ok" href="${waLink(pay.businesses?.whatsapp, msg)}" target="_blank" rel="noopener" data-close>Enviar WhatsApp</a></div>`);
+      load();
+    }
+
+    function reject(id) {
+      const pay = payments.find(p => p.id === id);
+      openModal(`<h3>Rechazar pago</h3>
+        <p class="muted small">${esc(pay.businesses?.name)} · ${money(pay.amount)}</p>
+        <div class="field"><label for="rejNote">Motivo (lo verá el comercio)</label>
+        <textarea class="input" id="rejNote" maxlength="200">No encontramos el depósito con esa referencia.</textarea></div>
+        <div class="modal-actions"><button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-danger" id="rejGo">Rechazar</button></div>`);
+      $('#rejGo').onclick = async () => {
+        const note = $('#rejNote').value.trim();
+        if (!note) return toast('Escribe el motivo', 'bad');
+        setBusy($('#rejGo'), true, '…');
+        const { error } = await db.rpc('reject_payment', { p_payment_id: id, p_note: note });
+        if (error) { setBusy($('#rejGo'), false); return toast(friendlyError(error), 'bad'); }
+        closeModal(); toast('Pago rechazado'); load();
+      };
+    }
+
+    // --------------------------- Comercios ---------------------------
+    function renderBusinesses() {
+      if (!businesses.length) { $('#view').innerHTML = '<div class="empty">Todavía no hay comercios registrados.</div>'; return; }
+      $('#view').innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Comercio</th><th>Rubro</th><th>Plan hoy</th><th>Vence</th><th>Registro</th><th></th></tr></thead>
+        <tbody>${businesses.map(b => {
+          const s = b.subscriptions, eff = effectivePlan(s);
+          const trial = s?.status === 'trial' && new Date(s.trial_ends_at) > new Date();
+          const until = trial ? s.trial_ends_at : s?.current_period_end;
+          const cls = trial ? 'badge-warn' : eff === 'vitrina' ? 'badge-gray' : 'badge-ok';
+          return `<tr>
+            <td><b>${esc(b.name)}</b> <span class="muted small">#${b.business_code}</span><div class="small muted">/${esc(b.slug)}</div></td>
+            <td>${RUBROS.find(r => r.id === b.rubro)?.icon || ''} ${esc(b.rubro)}</td>
+            <td><span class="badge ${cls}">${esc(planName(eff))}${trial ? ' · prueba' : ''}</span>${s?.founder_price ? ' <span class="badge badge-brand">fundador</span>' : ''}</td>
+            <td>${fmtDate(until)}</td>
+            <td>${fmtDate(b.created_at)}</td>
+            <td><div class="actions">
+              <a class="btn btn-ghost btn-sm" href="${waLink(b.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>
+              <button class="btn btn-ghost btn-sm" data-edit="${b.id}">Plan</button>
+            </div></td>
+          </tr>`;
+        }).join('')}</tbody></table></div>`;
+      $$('[data-edit]').forEach(btn => btn.onclick = () => editSub(btn.dataset.edit));
+    }
+
+    function editSub(bizId) {
+      const b = businesses.find(x => x.id === bizId), s = b.subscriptions || {};
+      const end = s.current_period_end ? new Date(s.current_period_end).toISOString().slice(0, 10) : '';
+      openModal(`<h3>Plan de ${esc(b.name)}</h3>
+        <div class="grid-2">
+          <div class="field"><label for="sPlan">Plan</label><select class="input" id="sPlan">${plans.map(p => `<option value="${p.id}" ${p.id === s.plan_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+          <div class="field"><label for="sStatus">Estado</label><select class="input" id="sStatus">${['trial', 'active', 'expired', 'canceled'].map(x => `<option ${x === s.status ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label for="sEnd">Pagado hasta</label><input class="input" type="date" id="sEnd" value="${end}"></div>
+        <label class="row small" style="font-weight:700"><input type="checkbox" id="sFounder" ${s.founder_price ? 'checked' : ''}> Precio fundador (Negocio a L349)</label>
+        <p class="small muted">Úsalo para cortesías o correcciones. Los pagos normales se activan al aprobar el comprobante.</p>
+        <div class="modal-actions"><button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" id="sSave">Guardar</button></div>`);
+      $('#sSave').onclick = async () => {
+        setBusy($('#sSave'), true, '…');
+        const endVal = $('#sEnd').value;
+        const { error } = await db.rpc('admin_set_subscription', {
+          p_business_id: bizId,
+          p_plan_id: $('#sPlan').value,
+          p_status: $('#sStatus').value,
+          p_period_end: endVal ? new Date(endVal + 'T23:59:59-06:00').toISOString() : null,
+          p_founder: $('#sFounder').checked,
+        });
+        if (error) { setBusy($('#sSave'), false); return toast(friendlyError(error), 'bad'); }
+        closeModal(); toast('Plan actualizado'); load();
+      };
+    }
+
+    // ----------------------------- Modal -----------------------------
+    function openModal(html) {
+      $('#modalBody').innerHTML = html;
+      $('#modal').classList.remove('hidden');
+      $$('[data-close]', $('#modal')).forEach(el => el.addEventListener('click', closeModal));
+    }
+    function closeModal() { $('#modal').classList.add('hidden'); }
+    $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    load();
+  </script>
+</body>
+</html>
