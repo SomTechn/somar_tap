@@ -1,5 +1,5 @@
 // Utilidades compartidas por todas las páginas
-import { db } from './config.js';
+import { db, APP } from './config.js';
 
 export const $  = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -30,7 +30,7 @@ export const esc = (s) =>
 
 export function slugify(text) {
   return String(text)
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
     .trim()
@@ -106,4 +106,103 @@ export async function getMyBusiness(userId) {
 export async function signOut() {
   await db.auth.signOut();
   location.replace('ingresar.html');
+}
+
+// ---------------------------------------------------------------------
+// Fase 1 · catálogo y pedidos
+// ---------------------------------------------------------------------
+
+// Textos que cambian según el rubro (la "plantilla" de cada catálogo)
+export const RUBRO_TEXT = {
+  comida:     { notePh: 'Ej: sin cebolla, salsa aparte', optionsPh: 'Extras, Tamaño, Bebida', emptyIcon: '🍽️' },
+  ropa:       { notePh: 'Ej: lo quiero para regalo',     optionsPh: 'Talla, Color',           emptyIcon: '👕' },
+  zapatos:    { notePh: 'Ej: horma ancha',               optionsPh: 'Número, Color',          emptyIcon: '👟' },
+  accesorios: { notePh: 'Ej: empaque de regalo',         optionsPh: 'Color, Modelo',          emptyIcon: '💍' },
+  servicios:  { notePh: 'Ej: horario que te conviene',   optionsPh: 'Modalidad, Duración',    emptyIcon: '🛠️' },
+  otros:      { notePh: 'Ej: escribir "Feliz cumpleaños"', optionsPh: 'Tamaño, Sabor',        emptyIcon: '🛍️' },
+};
+
+export const ORDER_STATUS = {
+  nuevo:      { label: 'Nuevo',      badge: 'badge-warn' },
+  confirmado: { label: 'Confirmado', badge: 'badge-brand' },
+  preparando: { label: 'Preparando', badge: 'badge-brand' },
+  listo:      { label: 'Listo',      badge: 'badge-ok' },
+  en_camino:  { label: 'En camino',  badge: 'badge-brand' },
+  entregado:  { label: 'Entregado',  badge: 'badge-gray' },
+  cancelado:  { label: 'Cancelado',  badge: 'badge-bad' },
+};
+
+export const CUSTOMER_PAY = {
+  efectivo: 'Efectivo', transferencia: 'Transferencia', tigo_money: 'Tigo Money', tarjeta: 'Tarjeta',
+};
+
+export const fmtTime = (d) =>
+  new Date(d).toLocaleString('es-HN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+export const storeUrl = (slug) => `https://${APP.domain}/${slug}`;
+
+// Texto blanco u oscuro según qué se lea mejor sobre el color del negocio
+export function textOn(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#0d1f1c' : '#ffffff';
+}
+
+// Achica la foto en el teléfono antes de subirla (fotos de 4 MB → ~150 KB)
+export async function compressImage(file, maxSide = 1200, quality = 0.82) {
+  if (!file.type.startsWith('image/')) throw new Error('El archivo debe ser una foto');
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  let img = bitmap;
+  if (!img) {
+    img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('No se pudo leer la foto'));
+      el.src = URL.createObjectURL(file);
+    });
+  }
+  const w = img.width, h = img.height;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  const toBlob = (type) => new Promise((r) => canvas.toBlob(r, type, quality));
+  let blob = await toBlob('image/webp');
+  if (!blob || blob.type !== 'image/webp') blob = await toBlob('image/jpeg'); // Safari viejo
+  if (!blob) throw new Error('No se pudo procesar la foto');
+  return blob;
+}
+
+// Sube una foto al bucket público "media" dentro de la carpeta del negocio
+export async function uploadMedia(businessId, file, prefix = 'p') {
+  const blob = await compressImage(file);
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${businessId}/${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const { error } = await db.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false });
+  if (error) throw error;
+  return db.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+// Borra una foto del bucket (si es nuestra). No falla si no se puede.
+export async function removeMedia(url) {
+  try {
+    const marker = '/storage/v1/object/public/media/';
+    const i = (url || '').indexOf(marker);
+    if (i < 0) return;
+    await db.storage.from('media').remove([decodeURIComponent(url.slice(i + marker.length))]);
+  } catch { /* sin drama */ }
+}
+
+// Pestañas del panel del comercio
+export function panelTabs(active) {
+  const tabs = [
+    ['panel.html', 'Inicio'],
+    ['productos.html', 'Productos'],
+    ['pedidos.html', 'Pedidos'],
+  ];
+  return `<nav class="tabs" aria-label="Secciones del panel">${tabs.map(([href, label]) =>
+    `<a href="${href}" class="${href === active ? 'on' : ''}" ${href === active ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 }

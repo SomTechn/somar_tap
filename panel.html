@@ -37,6 +37,21 @@
     .color-row input[type=color] { width: 46px; height: 46px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); padding: 3px; background: #fff; cursor: pointer; }
     .soon { border-style: dashed; background: transparent; box-shadow: none; }
     .loading { min-height: 60dvh; display: grid; place-items: center; color: var(--ink-3); }
+    .qr-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: center; }
+    .qr-wrap canvas { width: 150px; height: auto; border-radius: 12px; box-shadow: var(--shadow); background: #fff; }
+    .qr-wrap .stack .btn { width: 100%; }
+    .steps { list-style: none; margin: 0; padding: 0; }
+    .steps li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+    .steps li:last-child { border-bottom: 0; }
+    .steps .tick { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: .8rem; flex: none; }
+    .steps li.done { color: var(--ink-3); text-decoration: line-through; }
+    .steps li.done .tick { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .logo-pick { display: flex; align-items: center; gap: 12px; }
+    .logo-prev { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; overflow: hidden; background: var(--brand-soft); font-size: 1.5rem; flex: none; }
+    .logo-prev img { width: 100%; height: 100%; object-fit: cover; }
+    .sub-h { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 800; margin: 18px 0 4px; }
+    .open-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    @media (max-width: 420px) { .qr-wrap { grid-template-columns: 1fr; justify-items: center; } }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
     @media (max-width: 640px) { .plan-pick { grid-template-columns: 1fr; } }
   </style>
@@ -78,6 +93,7 @@
     </div>
 
     <div class="hidden" id="dashboard">
+      <div id="tabs"></div>
       <div id="welcome" class="alert alert-ok hidden">¡Listo! Tu negocio quedó creado con 14 días del plan Negocio gratis.</div>
 
       <div class="biz-head">
@@ -93,8 +109,39 @@
 
       <div class="layout">
         <div>
-          <!-- Plan actual -->
+          <!-- Abierto / cerrado -->
+          <div class="card open-card">
+            <div><h3 style="margin:0">Recibiendo pedidos</h3><div class="small muted" id="openText"></div></div>
+            <label class="switch" style="padding:0"><input type="checkbox" id="isOpen" aria-label="Recibiendo pedidos"></label>
+          </div>
+
+          <!-- Números -->
           <div class="card">
+            <div class="card-head"><h3>Cómo te va</h3><a class="small" href="pedidos.html">Ver pedidos →</a></div>
+            <div class="stats" id="stats"></div>
+          </div>
+
+          <!-- Primeros pasos -->
+          <div class="card hidden" id="stepsCard">
+            <div class="card-head"><h3>Primeros pasos</h3><span class="small muted" id="stepsCount"></span></div>
+            <ul class="steps" id="steps"></ul>
+          </div>
+
+          <div class="card" id="qrCard">
+            <div class="card-head"><h3>Tu QR para imprimir</h3></div>
+            <div class="qr-wrap">
+              <canvas id="poster" width="1080" height="1350" aria-label="Afiche con el código QR de tu catálogo"></canvas>
+              <div class="stack">
+                <p class="small muted" style="margin:0">Pégalo en tu local, en tus bolsas o en tus estados. Al escanearlo, tus clientes abren tu catálogo.</p>
+                <button class="btn btn-primary btn-sm" id="dlPoster" type="button">Descargar afiche</button>
+                <button class="btn btn-ghost btn-sm" id="shareLink" type="button">Compartir mi link</button>
+                <a class="btn btn-ghost btn-sm" id="openStore" target="_blank" rel="noopener">Ver mi catálogo</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Plan actual -->
+          <div class="card" id="plan">
             <div class="card-head"><h3>Tu plan</h3><span id="planBadge"></span></div>
             <div class="plan-now"><span class="name" id="planName"></span><span class="muted" id="planSub"></span></div>
             <div id="trialMeter" class="hidden"><div class="meter"><span id="meterFill"></span></div><div class="small muted" id="trialText"></div></div>
@@ -148,6 +195,13 @@
           <div class="card">
             <div class="card-head"><h3>Datos del negocio</h3></div>
             <form id="bizForm" novalidate>
+              <div class="field logo-pick">
+                <div class="logo-prev" id="logoPrev"></div>
+                <div>
+                  <label class="btn btn-ghost btn-sm" style="margin:0">Cambiar logo<input type="file" id="fLogo" accept="image/*" class="hidden"></label>
+                  <div class="hint" id="logoHint" style="margin-top:4px">Cuadrado se ve mejor.</div>
+                </div>
+              </div>
               <div class="field"><label for="fName">Nombre</label><input class="input" id="fName" required maxlength="80"></div>
               <div class="field"><label for="fRubro">Rubro</label><select class="input" id="fRubro"></select></div>
               <div class="field">
@@ -156,6 +210,26 @@
               </div>
               <div class="field"><label for="fDesc">Descripción corta</label><textarea class="input" id="fDesc" maxlength="240" placeholder="Ej: Las mejores baleadas de Choloma desde 2010"></textarea></div>
               <div class="field"><label for="fAddr">Dirección</label><input class="input" id="fAddr" maxlength="160" placeholder="Barrio, calle, referencia"></div>
+              <div class="field"><label for="fHours">Horario</label><input class="input" id="fHours" maxlength="120" placeholder="Ej: Lun a Sáb, 8am a 6pm"></div>
+
+              <div class="sub-h">Entregas</div>
+              <label class="switch">🛵 Envío a domicilio <input type="checkbox" id="fDelivery"></label>
+              <div id="deliveryFields">
+                <div class="grid-2">
+                  <div class="field"><label for="fFee">Costo de envío</label><div class="input-group"><span class="prefix">L</span><input class="input" id="fFee" inputmode="decimal" placeholder="0 = a coordinar"></div></div>
+                  <div class="field"><label for="fDelNote">Nota de envío</label><input class="input" id="fDelNote" maxlength="160" placeholder="Ej: solo Choloma y SPS"></div>
+                </div>
+              </div>
+              <label class="switch">🏪 Para recoger en el local <input type="checkbox" id="fPickup"></label>
+
+              <div class="sub-h">Cobros</div>
+              <div class="field"><label for="fPayNote">Datos para transferencia o Tigo Money</label><textarea class="input" id="fPayNote" maxlength="240" style="min-height:70px" placeholder="Ej: BAC 123456789 a nombre de María López · Tigo Money 9999-8888"></textarea><div class="hint">Le salen al cliente cuando elige pagar así.</div></div>
+
+              <div class="sub-h">Redes</div>
+              <div class="grid-2">
+                <div class="field"><label for="fFb">Facebook</label><input class="input" id="fFb" maxlength="120" placeholder="usuario o link"></div>
+                <div class="field"><label for="fIg">Instagram</label><input class="input" id="fIg" maxlength="120" placeholder="@usuario"></div>
+              </div>
               <div class="colors field">
                 <div><label for="fColor1">Color principal</label><div class="color-row"><input type="color" id="fColor1"><span class="small muted" id="fColor1Txt"></span></div></div>
                 <div><label for="fColor2">Color de acento</label><div class="color-row"><input type="color" id="fColor2"><span class="small muted" id="fColor2Txt"></span></div></div>
@@ -164,10 +238,6 @@
             </form>
           </div>
 
-          <div class="card soon">
-            <h3>Próximamente en tu panel</h3>
-            <p class="muted small" style="margin:0">Productos y categorías, tu catálogo público con QR y los pedidos por WhatsApp.</p>
-          </div>
         </div>
       </div>
     </div>
@@ -175,7 +245,8 @@
 
   <script type="module">
     import { db, PAYMENT_ACCOUNTS, APP } from './assets/config.js';
-    import { $, RUBROS, METHOD_LABEL, money, fmtDate, daysLeft, esc, slugify, friendlyError, toast, setBusy, requireUser, getMyBusiness, signOut } from './assets/lib.js';
+    import { $, RUBROS, METHOD_LABEL, money, fmtDate, daysLeft, esc, slugify, friendlyError, toast, setBusy, requireUser, getMyBusiness, signOut,
+             panelTabs, uploadMedia, removeMedia, storeUrl, textOn } from './assets/lib.js';
 
     const user = await requireUser();
     let biz = null, plans = [], sub = null, payments = [];
@@ -249,11 +320,110 @@
         history.replaceState(null, '', 'panel.html');
       }
 
+      $('#tabs').innerHTML = panelTabs('panel.html');
       renderHeader();
+      renderOpen();
       renderPlan(effective);
       renderPayForm(effective);
       renderPayments();
       fillBizForm();
+      renderStats();
+      renderQr();
+    }
+
+    // ------------------------------------------------------------------
+    // Abierto / cerrado (se guarda al instante)
+    // ------------------------------------------------------------------
+    function renderOpen() {
+      const sw = $('#isOpen');
+      sw.checked = biz.is_open;
+      $('#openText').textContent = biz.is_open ? 'Tus clientes pueden hacer pedidos.' : 'Cerrado: el catálogo se ve, pero no recibe pedidos.';
+      sw.onchange = async () => {
+        const { data, error } = await db.from('businesses').update({ is_open: sw.checked }).eq('id', biz.id).select().single();
+        if (error) { sw.checked = !sw.checked; return toast(friendlyError(error), 'bad'); }
+        biz = data; renderOpen();
+        toast(biz.is_open ? 'Abierto: recibiendo pedidos' : 'Cerrado por ahora');
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // Números y primeros pasos
+    // ------------------------------------------------------------------
+    async function renderStats() {
+      const { data: s } = await db.rpc('my_stats');
+      const st = s || { visits_today: 0, visits_30d: 0, orders_today: 0, orders_month: 0, sales_month: 0, products: 0 };
+      $('#stats').innerHTML = [
+        [st.visits_today, 'visitas hoy'], [st.visits_30d, 'visitas 30 días'],
+        [st.orders_month, 'pedidos del mes'], [money(st.sales_month), 'vendido este mes'],
+      ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+      const steps = [
+        [!!biz.logo_url, 'Sube tu logo', '#fLogo'],
+        [st.products >= 3, 'Agrega al menos 3 productos', 'productos.html'],
+        [!!(biz.hours || biz.payment_note), 'Pon tu horario y cómo te pagan', '#fHours'],
+        [st.visits_30d > 0, 'Comparte tu link en tus estados y redes', '#shareLink'],
+      ];
+      const done = steps.filter(x => x[0]).length;
+      $('#stepsCard').classList.toggle('hidden', done === steps.length);
+      $('#stepsCount').textContent = `${done} de ${steps.length}`;
+      $('#steps').innerHTML = steps.map(([ok, label, go]) =>
+        `<li class="${ok ? 'done' : ''}"><span class="tick">${ok ? '✓' : ''}</span>${ok ? esc(label) : `<a href="${go.startsWith('#') ? 'javascript:void 0' : go}" data-go="${go}">${esc(label)}</a>`}</li>`).join('');
+      $('#steps').onclick = (e) => {
+        const a = e.target.closest('[data-go]');
+        if (!a || !a.dataset.go.startsWith('#')) return;
+        e.preventDefault();
+        const t = $(a.dataset.go);
+        if (a.dataset.go === '#fLogo') return t.click();
+        t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (t.tagName === 'INPUT') t.focus({ preventScroll: true }); else t.click();
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // Afiche con QR (se dibuja en el teléfono, sin servicios externos)
+    // ------------------------------------------------------------------
+    async function renderQr() {
+      const url = storeUrl(biz.slug);
+      $('#openStore').href = '/' + biz.slug;
+      $('#shareLink').onclick = async () => {
+        if (navigator.share) { try { await navigator.share({ title: biz.name, text: `Haz tu pedido en ${biz.name}`, url }); } catch { /* canceló */ } return; }
+        try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { toast(url); }
+      };
+      try {
+        const QR = await import('./assets/vendor/qrcode.esm.js');
+        await document.fonts?.ready;
+        const c = $('#poster'), ctx = c.getContext('2d');
+        const W = c.width, H = c.height, ink = textOn(biz.primary_color);
+        ctx.fillStyle = biz.primary_color; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = biz.accent_color; ctx.globalAlpha = .25;
+        ctx.beginPath(); ctx.arc(W - 60, 60, 260, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.textAlign = 'center'; ctx.fillStyle = ink;
+        const font = (w, px) => `${w} ${px}px "Plus Jakarta Sans", system-ui, sans-serif`;
+        let px = 84;
+        do { ctx.font = font(800, px); px -= 4; } while (ctx.measureText(biz.name).width > W - 120 && px > 36);
+        ctx.fillText(biz.name, W / 2, 190);
+        ctx.font = font(600, 44); ctx.globalAlpha = .9;
+        ctx.fillText('Escanea y haz tu pedido', W / 2, 262); ctx.globalAlpha = 1;
+        const box = 720, bx = (W - box) / 2, by = 330;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, box, box, 48) : ctx.rect(bx, by, box, box); ctx.fill();
+        const qc = document.createElement('canvas');
+        await QR.toCanvas(qc, url, { width: 640, margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0d1f1c', light: '#ffffff' } });
+        ctx.drawImage(qc, bx + 40, by + 40, 640, 640);
+        ctx.fillStyle = ink; ctx.font = font(800, 46);
+        ctx.fillText(url.replace('https://', ''), W / 2, by + box + 92);
+        ctx.font = font(600, 32); ctx.globalAlpha = .85;
+        ctx.fillText('Pedidos por WhatsApp · Somar Tap', W / 2, H - 70); ctx.globalAlpha = 1;
+        $('#dlPoster').onclick = () => c.toBlob((blob) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = `qr-${biz.slug}.png`; a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        }, 'image/png');
+      } catch (err) {
+        console.error(err);
+        $('#dlPoster').disabled = true;
+        $('#dlPoster').textContent = 'No se pudo crear el QR';
+      }
     }
 
     function renderHeader() {
@@ -391,6 +561,35 @@
       $('#fWhats').value = biz.whatsapp.replace(/^504/, '');
       $('#fDesc').value = biz.description || '';
       $('#fAddr').value = biz.address || '';
+      $('#fHours').value = biz.hours || '';
+      $('#fDelivery').checked = biz.delivery_enabled;
+      $('#fPickup').checked = biz.pickup_enabled;
+      $('#fFee').value = Number(biz.delivery_fee) ? Number(biz.delivery_fee) : '';
+      $('#fDelNote').value = biz.delivery_note || '';
+      $('#fPayNote').value = biz.payment_note || '';
+      $('#fFb').value = biz.facebook || '';
+      $('#fIg').value = biz.instagram || '';
+      const syncDelivery = () => $('#deliveryFields').classList.toggle('hidden', !$('#fDelivery').checked);
+      $('#fDelivery').onchange = syncDelivery; syncDelivery();
+      const drawLogo = () => {
+        $('#logoPrev').innerHTML = biz.logo_url ? `<img src="${esc(biz.logo_url)}" alt="">` : (RUBROS.find(r => r.id === biz.rubro)?.icon || '🏪');
+      };
+      drawLogo();
+      $('#fLogo').onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        $('#logoHint').textContent = 'Subiendo…';
+        try {
+          const old = biz.logo_url;
+          const url = await uploadMedia(biz.id, f, 'logo');
+          const { data, error } = await db.from('businesses').update({ logo_url: url }).eq('id', biz.id).select().single();
+          if (error) throw error;
+          biz = data; drawLogo(); renderHeader(); renderStats();
+          if (old) removeMedia(old);
+          toast('Logo actualizado');
+        } catch (err) { toast(friendlyError(err), 'bad'); }
+        $('#logoHint').textContent = 'Cuadrado se ve mejor.';
+        e.target.value = '';
+      };
       for (const [id, val] of [['fColor1', biz.primary_color], ['fColor2', biz.accent_color]]) {
         $('#' + id).value = val;
         $('#' + id + 'Txt').textContent = val;
@@ -401,6 +600,9 @@
         e.preventDefault();
         const whats = $('#fWhats').value.replace(/\D/g, '');
         if (whats.length !== 8) return toast('El WhatsApp debe tener 8 dígitos', 'bad');
+        if (!$('#fDelivery').checked && !$('#fPickup').checked) return toast('Activa envío a domicilio, para recoger o los dos', 'bad');
+        const fee = Number(($('#fFee').value || '0').replace(/,/g, ''));
+        if (!Number.isFinite(fee) || fee < 0 || fee >= 10000) return toast('Revisa el costo de envío', 'bad');
         const btn = $('#bizBtn');
         setBusy(btn, true, 'Guardando…');
         const { data, error } = await db.from('businesses').update({
@@ -411,11 +613,21 @@
           address: $('#fAddr').value.trim() || null,
           primary_color: $('#fColor1').value,
           accent_color: $('#fColor2').value,
+          hours: $('#fHours').value.trim() || null,
+          delivery_enabled: $('#fDelivery').checked,
+          pickup_enabled: $('#fPickup').checked,
+          delivery_fee: fee,
+          delivery_note: $('#fDelNote').value.trim() || null,
+          payment_note: $('#fPayNote').value.trim() || null,
+          facebook: $('#fFb').value.trim() || null,
+          instagram: $('#fIg').value.trim() || null,
         }).eq('id', biz.id).select().single();
         setBusy(btn, false);
         if (error) return toast(friendlyError(error), 'bad');
         biz = data;
         renderHeader();
+        renderStats();
+        renderQr();
         toast('Cambios guardados');
       });
     }

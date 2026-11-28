@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Productos · Somar Tap</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .page { padding-top: 20px; padding-bottom: 72px; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .toolbar .input { flex: 1; min-width: 180px; }
+    .limit { font-size: .85rem; color: var(--ink-3); font-weight: 600; }
+    .cat-title { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+    .cat-title h3 { margin: 0; font-size: 1rem; }
+    .plist { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .pitem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    .pitem:last-child { border-bottom: 0; }
+    .pitem.off { opacity: .55; }
+    .pthumb { width: 52px; height: 52px; border-radius: 12px; background: var(--brand-soft); flex: none; display: grid; place-items: center; overflow: hidden; font-size: 1.4rem; }
+    .pthumb img { width: 100%; height: 100%; object-fit: cover; }
+    .pinfo { flex: 1; min-width: 0; cursor: pointer; }
+    .pinfo b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pinfo span { font-size: .85rem; color: var(--ink-3); }
+    .iconbtn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 1rem; flex: none; }
+    .iconbtn.on { background: var(--accent-soft); border-color: var(--accent); }
+    .pitem .switch { padding: 0; }
+    .empty-box { text-align: center; padding: 40px 16px; }
+    .empty-box .big { font-size: 2.6rem; }
+
+    .photo-pick { display: flex; gap: 14px; align-items: center; }
+    .photo-prev { width: 96px; height: 96px; border-radius: 16px; background: var(--brand-soft); display: grid; place-items: center; overflow: hidden; font-size: 2rem; flex: none; border: 1.5px dashed var(--line); }
+    .photo-prev img { width: 100%; height: 100%; object-fit: cover; }
+    .grp { border: 1.5px solid var(--line); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 10px; background: #fafaf7; }
+    .grp-head { display: flex; gap: 8px; align-items: center; }
+    .grp-flags { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0; font-size: .85rem; font-weight: 600; }
+    .grp-flags label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .choice-row { display: grid; grid-template-columns: 1fr 110px 38px; gap: 6px; margin-bottom: 6px; }
+    .choice-row .input { min-height: 40px; padding: .45rem .7rem; }
+    .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .locked { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 12px 14px; font-size: .9rem; }
+    .cat-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .cat-row .input { min-height: 42px; }
+    .bulk-help { background: #fafaf7; border-radius: var(--radius-sm); padding: 10px 12px; font-size: .85rem; margin-bottom: 10px; }
+    .loading { min-height: 50dvh; display: grid; place-items: center; color: var(--ink-3); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="panel.html"><span class="logo-mark">⚡</span>Somar<b>Tap</b></a>
+      <nav>
+        <a class="btn btn-ghost btn-sm" id="viewStore" target="_blank" rel="noopener">Ver mi catálogo</a>
+        <button class="btn btn-ghost btn-sm hide-sm" id="logout" type="button">Salir</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <div id="tabs"></div>
+    <div class="loading" id="loading"><span class="row"><span class="spinner"></span> Cargando productos…</span></div>
+
+    <div class="hidden" id="main">
+      <div class="spread" style="margin-bottom:12px">
+        <div>
+          <h1 style="font-size:1.5rem;margin:0">Productos</h1>
+          <div class="limit" id="limitText"></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" id="catsBtn" type="button">Categorías</button>
+          <button class="btn btn-ghost btn-sm" id="bulkBtn" type="button">Agregar varios</button>
+          <button class="btn btn-primary btn-sm" id="newBtn" type="button">+ Producto</button>
+        </div>
+      </div>
+      <div class="toolbar"><input class="input" id="q" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></div>
+      <div id="list"></div>
+    </div>
+  </main>
+
+  <div id="modalRoot"></div>
+
+  <script type="module">
+    import { db } from './assets/config.js';
+    import { $, esc, money, friendlyError, toast, setBusy, requireUser, getMyBusiness, signOut,
+             RUBROS, RUBRO_TEXT, uploadMedia, removeMedia, panelTabs } from './assets/lib.js';
+
+    const user = await requireUser();
+    $('#logout').onclick = signOut;
+    $('#tabs').innerHTML = panelTabs('productos.html');
+
+    const biz = await getMyBusiness(user.id);
+    if (!biz) location.replace('panel.html');
+    $('#viewStore').href = `/${biz.slug}`;
+
+    const icon = RUBROS.find(r => r.id === biz.rubro)?.icon || '🛍️';
+    const T = RUBRO_TEXT[biz.rubro] || RUBRO_TEXT.otros;
+    let products = [], categories = [], plan = null, query = '';
+    const allows = (f) => !!plan?.features?.includes(f);
+    const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    await load();
+    $('#loading').classList.add('hidden');
+    $('#main').classList.remove('hidden');
+
+    $('#q').addEventListener('input', (e) => { query = e.target.value; renderList(); });
+    $('#newBtn').onclick = () => openProduct(null);
+    $('#catsBtn').onclick = openCategories;
+    $('#bulkBtn').onclick = openBulk;
+
+    async function load() {
+      const [p, c, eff, plans] = await Promise.all([
+        db.from('products').select('*').eq('business_id', biz.id).order('sort_order').order('created_at'),
+        db.from('categories').select('*').eq('business_id', biz.id).order('sort_order').order('name'),
+        db.rpc('effective_plan', { p_business_id: biz.id }),
+        db.from('plans').select('*'),
+      ]);
+      if (p.error || c.error) { toast(friendlyError(p.error || c.error), 'bad'); return; }
+      products = p.data; categories = c.data;
+      plan = (plans.data || []).find(x => x.id === (eff.data || 'vitrina'));
+      renderList();
+    }
+
+
+    function renderList() {
+      const max = plan?.max_products;
+      $('#limitText').textContent = `${products.length}${max ? ' de ' + max : ''} productos · plan ${plan?.name || 'Vitrina'}`;
+      const list = $('#list');
+      if (!products.length) {
+        list.innerHTML = `<div class="card empty-box"><div class="big">${icon}</div>
+          <h3>Agrega tu primer producto</h3>
+          <p class="muted">Con foto, nombre y precio basta. Si tienes muchos, usa "Agregar varios" y escríbelos de una vez.</p>
+          <button class="btn btn-primary" type="button" id="firstBtn">+ Agregar producto</button></div>`;
+        $('#firstBtn').onclick = () => openProduct(null);
+        return;
+      }
+      const q = norm(query.trim());
+      const shown = q ? products.filter(p => norm(p.name).includes(q)) : products;
+      const groups = categories.map(c => [c, shown.filter(p => p.category_id === c.id)]).filter(([, items]) => items.length);
+      const loose = shown.filter(p => !p.category_id);
+      if (loose.length) groups.push([{ name: categories.length ? 'Sin categoría' : '' }, loose]);
+      list.innerHTML = groups.length ? groups.map(([c, items]) => `
+        ${c.name ? `<div class="cat-title"><h3>${esc(c.name)}</h3><span class="small muted">${items.length}</span></div>` : ''}
+        <div class="plist">${items.map(row).join('')}</div>`).join('') : `<p class="muted">Sin resultados.</p>`;
+    }
+
+    function row(p) {
+      const opts = (p.options || []).map(g => g.name).join(', ');
+      return `<div class="pitem ${p.available ? '' : 'off'}" data-id="${p.id}">
+        <div class="pthumb">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : icon}</div>
+        <div class="pinfo" data-act="edit"><b>${esc(p.name)}</b><span>${money(p.price)}${opts ? ' · ' + esc(opts) : ''}${p.available ? '' : ' · Oculto'}</span></div>
+        <button class="iconbtn ${p.featured ? 'on' : ''}" type="button" data-act="star" title="Destacar" aria-label="Destacar">⭐</button>
+        <label class="switch" title="Visible en el catálogo"><input type="checkbox" data-act="toggle" ${p.available ? 'checked' : ''} aria-label="Visible en el catálogo"></label>
+      </div>`;
+    }
+
+    $('#list').addEventListener('click', async (e) => {
+      const item = e.target.closest('.pitem');
+      if (!item) return;
+      const p = products.find(x => x.id === item.dataset.id);
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'edit') return openProduct(p);
+      if (act === 'star') {
+        const { error } = await db.from('products').update({ featured: !p.featured }).eq('id', p.id);
+        if (error) return toast(friendlyError(error), 'bad');
+        p.featured = !p.featured; renderList();
+      }
+    });
+    $('#list').addEventListener('change', async (e) => {
+      if (e.target.dataset.act !== 'toggle') return;
+      const p = products.find(x => x.id === e.target.closest('.pitem').dataset.id);
+      const { error } = await db.from('products').update({ available: e.target.checked }).eq('id', p.id);
+      if (error) { e.target.checked = !e.target.checked; return toast(friendlyError(error), 'bad'); }
+      p.available = e.target.checked; renderList();
+      toast(p.available ? 'Visible en tu catálogo' : 'Oculto del catálogo');
+    });
+
+    // ------------------------------------------------------------------
+    // Modal genérico
+    // ------------------------------------------------------------------
+    function modal(html, onMount) {
+      $('#modalRoot').innerHTML = `<div class="modal-bg" id="mbg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+      const bg = $('#mbg');
+      bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) closeModal(); });
+      onMount(bg.firstElementChild);
+    }
+    const closeModal = () => { $('#modalRoot').innerHTML = ''; };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    const catOptions = (sel) => `<option value="">Sin categoría</option>` +
+      categories.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('') +
+      `<option value="__new">+ Nueva categoría…</option>`;
+
+    async function ensureCategory(selectEl) {
+      if (selectEl.value !== '__new') return selectEl.value || null;
+      const name = (prompt('Nombre de la nueva categoría') || '').trim();
+      if (!name) { selectEl.value = ''; return null; }
+      const { data, error } = await db.from('categories').insert({ business_id: biz.id, name: name.slice(0, 40), sort_order: categories.length }).select().single();
+      if (error) { toast(friendlyError(error), 'bad'); selectEl.value = ''; return null; }
+      categories.push(data);
+      selectEl.innerHTML = catOptions(data.id);
+      return data.id;
+    }
+
+    // ------------------------------------------------------------------
+    // Crear / editar producto
+    // ------------------------------------------------------------------
+    const PRESETS = {
+      comida:     [['Extras', true, false, [['Queso', 10], ['Aguacate', 10], ['Huevo', 10]]], ['Tamaño', false, true, [['Normal', 0], ['Grande', 20]]]],
+      ropa:       [['Talla', false, true, [['S', 0], ['M', 0], ['L', 0], ['XL', 0]]], ['Color', false, true, [['Negro', 0], ['Blanco', 0]]]],
+      zapatos:    [['Número', false, true, ['35','36','37','38','39','40','41','42','43','44'].map(n => [n, 0])], ['Color', false, true, [['Negro', 0], ['Café', 0]]]],
+      accesorios: [['Color', false, true, [['Dorado', 0], ['Plateado', 0]]]],
+      servicios:  [['Modalidad', false, true, [['En local', 0], ['A domicilio', 100]]]],
+      otros:      [['Tamaño', false, true, [['Pequeño', 0], ['Mediano', 50], ['Grande', 100]]]],
+    };
+
+    function openProduct(p) {
+      const isNew = !p;
+      p = p || { name: '', price: '', compare_price: null, description: '', category_id: null, image_url: null, options: [], available: true, featured: false };
+      let groups = structuredClone(p.options || []);
+      let imageUrl = p.image_url, newFile = null;
+      const canVar = allows('variantes');
+
+      modal(`
+        <div class="spread" style="margin-bottom:12px"><h3 style="margin:0">${isNew ? 'Nuevo producto' : 'Editar producto'}</h3><button class="btn btn-ghost btn-sm" type="button" data-close>Cerrar</button></div>
+        <form id="pf" novalidate>
+          <div class="field photo-pick">
+            <div class="photo-prev" id="prev">${imageUrl ? `<img src="${esc(imageUrl)}" alt="">` : '📷'}</div>
+            <div>
+              <label class="btn btn-ghost btn-sm" style="margin:0">Elegir foto<input type="file" id="pFile" accept="image/*" class="hidden"></label>
+              ${imageUrl ? `<button class="btn btn-ghost btn-sm" type="button" id="rmImg" style="margin-left:4px">Quitar</button>` : ''}
+              <div class="hint" style="margin-top:6px">Se achica sola para que cargue rápido.</div>
+            </div>
+          </div>
+          <div class="field"><label for="pName">Nombre</label><input class="input" id="pName" maxlength="80" required value="${esc(p.name)}"></div>
+          <div class="grid-2">
+            <div class="field"><label for="pPrice">Precio</label><div class="input-group"><span class="prefix">L</span><input class="input" id="pPrice" inputmode="decimal" required value="${p.price === '' ? '' : Number(p.price)}"></div></div>
+            <div class="field"><label for="pOld">Precio antes <span class="muted">(oferta)</span></label><div class="input-group"><span class="prefix">L</span><input class="input" id="pOld" inputmode="decimal" placeholder="Opcional" value="${p.compare_price ? Number(p.compare_price) : ''}"></div></div>
+          </div>
+          <div class="field"><label for="pCat">Categoría</label><select class="input" id="pCat">${catOptions(p.category_id)}</select></div>
+          <div class="field"><label for="pDesc">Descripción <span class="muted">(opcional)</span></label><textarea class="input" id="pDesc" maxlength="400" placeholder="Qué incluye, tamaño, material…">${esc(p.description || '')}</textarea></div>
+
+          <div class="field">
+            <label>Opciones <span class="muted">(${esc(T.optionsPh)})</span></label>
+            ${canVar ? `<div class="presets" id="presets">${(PRESETS[biz.rubro] || PRESETS.otros).map((pr, i) => `<button class="btn btn-ghost btn-sm" type="button" data-preset="${i}">+ ${esc(pr[0])}</button>`).join('')}<button class="btn btn-ghost btn-sm" type="button" data-preset="blank">+ Otra</button></div>
+              <div id="groups"></div>`
+            : `<div class="locked">🔒 Las tallas, colores y extras vienen en el plan <b>Emprendedor</b> (L199/mes). <a href="panel.html">Mejorar plan</a></div>`}
+          </div>
+
+          <label class="switch">Visible en el catálogo <input type="checkbox" id="pAvail" ${p.available ? 'checked' : ''}></label>
+          <label class="switch">Destacado ⭐ <input type="checkbox" id="pFeat" ${p.featured ? 'checked' : ''}></label>
+
+          <div class="modal-actions">
+            ${isNew ? '' : `<button class="btn btn-danger" type="button" id="delBtn" style="margin-right:auto">Eliminar</button>`}
+            <button class="btn btn-primary" type="submit" id="saveBtn">${isNew ? 'Agregar producto' : 'Guardar'}</button>
+          </div>
+        </form>`, (el) => {
+        const renderGroups = () => {
+          const box = el.querySelector('#groups');
+          if (!box) return;
+          box.innerHTML = groups.map((g, gi) => `
+            <div class="grp" data-gi="${gi}">
+              <div class="grp-head"><input class="input" data-k="name" value="${esc(g.name)}" placeholder="Nombre del grupo (ej: Talla)" maxlength="30"><button class="iconbtn" type="button" data-rmg aria-label="Quitar grupo">🗑</button></div>
+              <div class="grp-flags">
+                <label><input type="checkbox" data-k="required" ${g.required ? 'checked' : ''}> Obligatorio</label>
+                <label><input type="checkbox" data-k="multi" ${g.multi ? 'checked' : ''}> Puede elegir varias</label>
+              </div>
+              ${g.choices.map((c, ci) => `<div class="choice-row" data-ci="${ci}">
+                <input class="input" data-k="label" value="${esc(c.label)}" placeholder="Opción" maxlength="30">
+                <div class="input-group"><span class="prefix">+L</span><input class="input" data-k="price" inputmode="decimal" value="${Number(c.price) || ''}" placeholder="0"></div>
+                <button class="iconbtn" type="button" data-rmc aria-label="Quitar opción">✕</button></div>`).join('')}
+              <button class="btn btn-ghost btn-sm" type="button" data-addc>+ Opción</button>
+            </div>`).join('');
+        };
+        renderGroups();
+
+        el.querySelector('#presets')?.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-preset]');
+          if (!b) return;
+          if (groups.length >= 6) return toast('Máximo 6 grupos de opciones', 'bad');
+          if (b.dataset.preset === 'blank') groups.push({ name: '', required: false, multi: false, choices: [{ label: '', price: 0 }] });
+          else {
+            const [name, multi, required, choices] = (PRESETS[biz.rubro] || PRESETS.otros)[Number(b.dataset.preset)];
+            if (groups.some(g => g.name === name)) return toast(`Ya tienes "${name}"`, 'bad');
+            groups.push({ name, multi, required, choices: choices.map(([label, price]) => ({ label, price })) });
+          }
+          renderGroups();
+        });
+        el.querySelector('#groups')?.addEventListener('input', (e) => {
+          const gEl = e.target.closest('[data-gi]'); if (!gEl) return;
+          const g = groups[Number(gEl.dataset.gi)], k = e.target.dataset.k;
+          const cEl = e.target.closest('[data-ci]');
+          if (cEl) {
+            const c = g.choices[Number(cEl.dataset.ci)];
+            if (k === 'label') c.label = e.target.value;
+            if (k === 'price') c.price = e.target.value;
+          } else if (k === 'name') g.name = e.target.value;
+          else if (k === 'required' || k === 'multi') g[k] = e.target.checked;
+        });
+        el.querySelector('#groups')?.addEventListener('change', (e) => {
+          if (e.target.type === 'checkbox') e.target.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        el.querySelector('#groups')?.addEventListener('click', (e) => {
+          const gEl = e.target.closest('[data-gi]'); if (!gEl) return;
+          const gi = Number(gEl.dataset.gi);
+          if (e.target.closest('[data-rmg]')) groups.splice(gi, 1);
+          else if (e.target.closest('[data-addc]')) { if (groups[gi].choices.length < 30) groups[gi].choices.push({ label: '', price: 0 }); }
+          else if (e.target.closest('[data-rmc]')) {
+            groups[gi].choices.splice(Number(e.target.closest('[data-ci]').dataset.ci), 1);
+            if (!groups[gi].choices.length) groups.splice(gi, 1);
+          } else return;
+          renderGroups();
+        });
+
+        el.querySelector('#pFile').addEventListener('change', (e) => {
+          const f = e.target.files[0]; if (!f) return;
+          newFile = f;
+          el.querySelector('#prev').innerHTML = `<img src="${URL.createObjectURL(f)}" alt="">`;
+        });
+        el.querySelector('#rmImg')?.addEventListener('click', () => {
+          imageUrl = null; newFile = null;
+          el.querySelector('#prev').innerHTML = '📷';
+        });
+        el.querySelector('#pCat').addEventListener('change', (e) => ensureCategory(e.target));
+
+        el.querySelector('#delBtn')?.addEventListener('click', async () => {
+          if (!confirm(`¿Eliminar "${p.name}"? No se puede deshacer.\nSi solo quieres esconderlo, apaga "Visible en el catálogo".`)) return;
+          const { error } = await db.from('products').delete().eq('id', p.id);
+          if (error) return toast(friendlyError(error), 'bad');
+          removeMedia(p.image_url);
+          products = products.filter(x => x.id !== p.id);
+          closeModal(); renderList(); toast('Producto eliminado');
+        });
+
+        el.querySelector('#pf').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = el.querySelector('#pName').value.trim();
+          const price = Number(el.querySelector('#pPrice').value.replace(/,/g, ''));
+          const oldRaw = el.querySelector('#pOld').value.replace(/,/g, '').trim();
+          const old = oldRaw ? Number(oldRaw) : null;
+          if (!name) return toast('Escribe el nombre', 'bad');
+          if (!Number.isFinite(price) || price < 0) return toast('Revisa el precio', 'bad');
+          if (old !== null && (!Number.isFinite(old) || old < 0)) return toast('Revisa el precio de antes', 'bad');
+
+          // Limpia opciones: sin nombres vacíos ni repetidos
+          const clean = [];
+          for (const g of groups) {
+            const gname = (g.name || '').trim();
+            const choices = g.choices.map(c => ({ label: (c.label || '').trim(), price: Math.max(0, Math.round(Number(String(c.price).replace(/,/g, '')) * 100) / 100 || 0) })).filter(c => c.label);
+            if (!gname && !choices.length) continue;
+            if (!gname) return toast('Ponle nombre a cada grupo de opciones', 'bad');
+            if (!choices.length) return toast(`Agrega opciones a "${gname}"`, 'bad');
+            if (clean.some(x => x.name === gname)) return toast(`El grupo "${gname}" está repetido`, 'bad');
+            if (new Set(choices.map(c => c.label)).size !== choices.length) return toast(`Hay opciones repetidas en "${gname}"`, 'bad');
+            clean.push({ name: gname, required: !!g.required, multi: !!g.multi, choices });
+          }
+
+          const btn = el.querySelector('#saveBtn');
+          setBusy(btn, true, 'Guardando…');
+          try {
+            const catSel = el.querySelector('#pCat');
+            const category_id = catSel.value === '__new' ? await ensureCategory(catSel) : (catSel.value || null);
+            let url = imageUrl;
+            if (newFile) url = await uploadMedia(biz.id, newFile, 'p');
+            const row = {
+              business_id: biz.id, name, price, compare_price: old, category_id,
+              description: el.querySelector('#pDesc').value.trim() || null,
+              image_url: url, available: el.querySelector('#pAvail').checked, featured: el.querySelector('#pFeat').checked,
+            };
+            if (canVar || isNew) row.options = canVar ? clean : [];
+            const q = isNew ? db.from('products').insert(row) : db.from('products').update(row).eq('id', p.id);
+            const { data, error } = await q.select().single();
+            if (error) throw error;
+            if (!isNew && p.image_url && p.image_url !== url) removeMedia(p.image_url);
+            if (isNew) products.push(data); else products = products.map(x => x.id === data.id ? data : x);
+            closeModal(); renderList();
+            toast(isNew ? 'Producto agregado' : 'Cambios guardados');
+          } catch (err) {
+            toast(friendlyError(err), 'bad');
+            setBusy(btn, false);
+          }
+        });
+        if (isNew) el.querySelector('#pName').focus();
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // Agregar varios de una vez (una línea por producto: "Nombre - 120")
+    // ------------------------------------------------------------------
+    function openBulk() {
+      modal(`
+        <div class="spread" style="margin-bottom:12px"><h3 style="margin:0">Agregar varios</h3><button class="btn btn-ghost btn-sm" type="button" data-close>Cerrar</button></div>
+        <div class="bulk-help">Escribe un producto por línea con su precio al final. Ejemplo:<br><b>Baleada sencilla - 25</b><br><b>Pollo con tajadas 120</b><br>Las fotos se las agregas después.</div>
+        <div class="field"><label for="bCat">Categoría</label><select class="input" id="bCat">${catOptions(null)}</select></div>
+        <div class="field"><label for="bText">Productos</label><textarea class="input" id="bText" style="min-height:180px" placeholder="Nombre - precio"></textarea></div>
+        <div class="small muted" id="bCount">0 productos listos</div>
+        <div class="modal-actions"><button class="btn btn-primary" type="button" id="bSave">Agregar</button></div>`, (el) => {
+        const parse = () => el.querySelector('#bText').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+          const m = l.match(/^(.*?)(?:\s*[-–—:|]\s*|\s+)(?:(?:L|Lps|lps)\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*$/);
+          return m && m[1].trim() ? { name: m[1].trim().slice(0, 80), price: Number(m[2].replace(/,/g, '')) } : { bad: l };
+        });
+        el.querySelector('#bText').addEventListener('input', () => {
+          const rows = parse(), ok = rows.filter(r => !r.bad).length, bad = rows.length - ok;
+          el.querySelector('#bCount').textContent = `${ok} productos listos${bad ? ` · ${bad} línea(s) sin precio` : ''}`;
+        });
+        el.querySelector('#bCat').addEventListener('change', (e) => ensureCategory(e.target));
+        el.querySelector('#bSave').onclick = async () => {
+          const rows = parse(), bad = rows.filter(r => r.bad);
+          if (bad.length) return toast(`Falta el precio en: ${bad[0].bad}`, 'bad');
+          if (!rows.length) return toast('Escribe al menos un producto', 'bad');
+          const btn = el.querySelector('#bSave');
+          setBusy(btn, true, 'Agregando…');
+          const catSel = el.querySelector('#bCat');
+          const category_id = catSel.value === '__new' ? await ensureCategory(catSel) : (catSel.value || null);
+          const { data, error } = await db.from('products')
+            .insert(rows.map((r, i) => ({ business_id: biz.id, name: r.name, price: r.price, category_id, sort_order: products.length + i })))
+            .select();
+          if (error) { setBusy(btn, false); return toast(friendlyError(error), 'bad'); }
+          products.push(...data);
+          closeModal(); renderList();
+          toast(`${data.length} productos agregados`);
+        };
+        el.querySelector('#bText').focus();
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // Categorías
+    // ------------------------------------------------------------------
+    function openCategories() {
+      modal(`
+        <div class="spread" style="margin-bottom:12px"><h3 style="margin:0">Categorías</h3><button class="btn btn-ghost btn-sm" type="button" data-close>Listo</button></div>
+        <p class="small muted">En tu catálogo salen en este orden.</p>
+        <div id="catList"></div>
+        <form id="catForm" class="row" style="margin-top:10px" novalidate>
+          <input class="input" id="catName" maxlength="40" placeholder="Nueva categoría (ej: Bebidas)" style="flex:1">
+          <button class="btn btn-primary" type="submit">Agregar</button>
+        </form>`, (el) => {
+        const draw = () => {
+          el.querySelector('#catList').innerHTML = categories.length ? categories.map((c, i) => `
+            <div class="cat-row" data-id="${c.id}">
+              <input class="input" value="${esc(c.name)}" maxlength="40" data-act="rename" aria-label="Nombre de la categoría">
+              <button class="iconbtn" type="button" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
+              <button class="iconbtn" type="button" data-act="down" ${i === categories.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
+              <button class="iconbtn" type="button" data-act="del" aria-label="Eliminar">🗑</button>
+            </div>`).join('') : '<p class="muted small">Aún no tienes categorías.</p>';
+        };
+        draw();
+        const saveOrder = async () => {
+          await Promise.all(categories.map((c, i) => c.sort_order === i ? null :
+            db.from('categories').update({ sort_order: i }).eq('id', c.id).then(() => { c.sort_order = i; })));
+        };
+        el.querySelector('#catList').addEventListener('click', async (e) => {
+          const b = e.target.closest('button[data-act]'); if (!b) return;
+          const rowEl = b.closest('.cat-row'), i = categories.findIndex(c => c.id === rowEl.dataset.id);
+          if (b.dataset.act === 'del') {
+            const n = products.filter(p => p.category_id === categories[i].id).length;
+            if (!confirm(`¿Eliminar "${categories[i].name}"?${n ? `\nSus ${n} productos quedan sin categoría.` : ''}`)) return;
+            const { error } = await db.from('categories').delete().eq('id', categories[i].id);
+            if (error) return toast(friendlyError(error), 'bad');
+            products.forEach(p => { if (p.category_id === categories[i].id) p.category_id = null; });
+            categories.splice(i, 1);
+          } else {
+            const j = b.dataset.act === 'up' ? i - 1 : i + 1;
+            [categories[i], categories[j]] = [categories[j], categories[i]];
+            await saveOrder();
+          }
+          draw(); renderList();
+        });
+        el.querySelector('#catList').addEventListener('change', async (e) => {
+          if (e.target.dataset.act !== 'rename') return;
+          const c = categories.find(x => x.id === e.target.closest('.cat-row').dataset.id);
+          const name = e.target.value.trim();
+          if (!name) { e.target.value = c.name; return; }
+          const { error } = await db.from('categories').update({ name }).eq('id', c.id);
+          if (error) return toast(friendlyError(error), 'bad');
+          c.name = name; renderList(); toast('Categoría renombrada');
+        });
+        el.querySelector('#catForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = el.querySelector('#catName').value.trim();
+          if (!name) return;
+          const { data, error } = await db.from('categories').insert({ business_id: biz.id, name, sort_order: categories.length }).select().single();
+          if (error) return toast(friendlyError(error), 'bad');
+          categories.push(data);
+          el.querySelector('#catName').value = '';
+          draw(); renderList();
+        });
+      });
+    }
+  </script>
+</body>
+</html>

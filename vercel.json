@@ -1,6 +1,9 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/:slug([a-z0-9-]{3,40})", "destination": "/tienda.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -11,7 +14,7 @@
       ]
     },
     {
-      "source": "/admin",
+      "source": "/(admin|panel|productos|pedidos|ticket)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ]

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedidos · Somar Tap</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .page { padding-top: 20px; padding-bottom: 72px; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; }
+    .filters button { border: 1.5px solid var(--line); background: #fff; font: inherit; font-weight: 700; font-size: .85rem; padding: 7px 14px; border-radius: 999px; cursor: pointer; color: var(--ink-2); }
+    .filters button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .orders { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .order { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+    .order.is-new { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .o-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .o-num { font-size: 1.3rem; font-weight: 800; }
+    .o-items { font-size: .88rem; background: #fafaf7; border-radius: var(--radius-sm); padding: 8px 10px; }
+    .o-items div { padding: 2px 0; }
+    .o-items .sub { color: var(--ink-3); font-size: .8rem; padding-left: 14px; }
+    .o-meta { font-size: .86rem; color: var(--ink-2); }
+    .o-total { display: flex; justify-content: space-between; font-weight: 800; }
+    .o-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .o-actions select { min-height: 36px; padding: .3rem .6rem; width: auto; font-size: .85rem; }
+    .upsell { text-align: center; padding: 32px 20px; }
+    .upsell .big { font-size: 2.4rem; }
+    .upsell .count { font-size: 2.6rem; font-weight: 800; color: var(--brand); line-height: 1; margin: 10px 0 4px; }
+    .loading { min-height: 50dvh; display: grid; place-items: center; color: var(--ink-3); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="panel.html"><span class="logo-mark">⚡</span>Somar<b>Tap</b></a>
+      <nav>
+        <button class="btn btn-ghost btn-sm" id="refresh" type="button">↻ Actualizar</button>
+        <button class="btn btn-ghost btn-sm hide-sm" id="logout" type="button">Salir</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <div id="tabs"></div>
+    <div class="loading" id="loading"><span class="row"><span class="spinner"></span> Cargando pedidos…</span></div>
+    <div class="hidden" id="main"></div>
+  </main>
+
+  <script type="module">
+    import { db } from './assets/config.js';
+    import { $, esc, money, fmtTime, friendlyError, toast, requireUser, getMyBusiness, signOut,
+             ORDER_STATUS, CUSTOMER_PAY, panelTabs } from './assets/lib.js';
+
+    const user = await requireUser();
+    $('#logout').onclick = signOut;
+    $('#tabs').innerHTML = panelTabs('pedidos.html');
+    const biz = await getMyBusiness(user.id);
+    if (!biz) location.replace('panel.html');
+
+    const FILTERS = {
+      activos: ['nuevo', 'confirmado', 'preparando', 'listo', 'en_camino'],
+      entregados: ['entregado'],
+      cancelados: ['cancelado'],
+      todos: Object.keys(ORDER_STATUS),
+    };
+    // Paso siguiente según el tipo de entrega
+    const NEXT = {
+      nuevo: 'confirmado', confirmado: 'preparando', preparando: 'listo',
+      listo: (o) => o.fulfillment === 'domicilio' ? 'en_camino' : 'entregado', en_camino: 'entregado',
+    };
+    const NEXT_LABEL = { confirmado: 'Confirmar', preparando: 'Preparando', listo: 'Marcar listo', en_camino: 'Salió a entregar', entregado: 'Entregado' };
+    const CUSTOMER_MSG = {
+      confirmado: (o) => `Hola ${o.customer_name}, recibimos tu pedido #${o.number} de ${biz.name}. ¡Ya lo estamos preparando!`,
+      preparando: (o) => `Hola ${o.customer_name}, tu pedido #${o.number} se está preparando.`,
+      listo: (o) => o.fulfillment === 'domicilio'
+        ? `Hola ${o.customer_name}, tu pedido #${o.number} está listo y pronto sale para tu casa.`
+        : `Hola ${o.customer_name}, tu pedido #${o.number} ya está listo para recoger. ¡Te esperamos!`,
+      en_camino: (o) => `Hola ${o.customer_name}, tu pedido #${o.number} va en camino 🛵`,
+      entregado: (o) => `¡Gracias por tu compra, ${o.customer_name}! Esperamos verte pronto en ${biz.name}.`,
+      cancelado: (o) => `Hola ${o.customer_name}, lamentamos avisarte que tu pedido #${o.number} fue cancelado.`,
+    };
+
+    let orders = [], filter = 'activos', seen = new Set();
+
+    const { data: eff } = await db.rpc('effective_plan', { p_business_id: biz.id });
+    const { data: plans } = await db.from('plans').select('*');
+    const plan = (plans || []).find(p => p.id === (eff || 'vitrina'));
+    $('#loading').classList.add('hidden');
+    $('#main').classList.remove('hidden');
+
+    if (!plan?.features?.includes('pedidos_panel')) {
+      const { data: stats } = await db.rpc('my_stats');
+      $('#refresh').classList.add('hidden');
+      $('#main').innerHTML = `<div class="card upsell">
+        <div class="big">📦</div>
+        <h2 style="font-size:1.4rem">Tus pedidos, en orden</h2>
+        <div class="count">${stats?.orders_month ?? 0}</div>
+        <p class="muted">pedidos este mes por ${money(stats?.sales_month ?? 0)}</p>
+        <p style="max-width:440px;margin:12px auto 18px">Con el plan <b>Emprendedor</b> los ves todos aquí, les cambias el estado (confirmado, listo, entregado) y le avisas al cliente con un toque. Hoy te llegan solo por WhatsApp.</p>
+        <a class="btn btn-primary" href="panel.html#plan">Activar Emprendedor · L199/mes</a>
+      </div>`;
+    } else {
+      await load(true);
+      setInterval(() => { if (!document.hidden) load(false); }, 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+      $('#refresh').onclick = () => load(false, true);
+    }
+
+    async function load(first, manual) {
+      const { data, error } = await db.from('orders').select('*').eq('business_id', biz.id)
+        .order('created_at', { ascending: false }).limit(150);
+      if (error) return toast(friendlyError(error), 'bad');
+      const fresh = data.filter(o => o.status === 'nuevo' && !seen.has(o.id));
+      if (!first && fresh.length) {
+        toast(`🔔 ${fresh.length} pedido${fresh.length > 1 ? 's' : ''} nuevo${fresh.length > 1 ? 's' : ''}`);
+        try { navigator.vibrate?.(200); } catch { /* sin vibración */ }
+      }
+      data.forEach(o => seen.add(o.id));
+      orders = data;
+      if (manual) toast('Pedidos actualizados');
+      render();
+    }
+
+    function render() {
+      const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, st]) => [k, orders.filter(o => st.includes(o.status)).length]));
+      const nuevos = orders.filter(o => o.status === 'nuevo').length;
+      document.title = (nuevos ? `(${nuevos}) ` : '') + 'Pedidos · Somar Tap';
+      const shown = orders.filter(o => FILTERS[filter].includes(o.status));
+      $('#main').innerHTML = `
+        <div class="spread"><h1 style="font-size:1.5rem;margin:0">Pedidos</h1><span class="small muted">Se actualiza solo cada 30 segundos</span></div>
+        <div class="filters" id="filters">${Object.keys(FILTERS).map(k => `<button type="button" data-f="${k}" class="${k === filter ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)} · ${counts[k]}</button>`).join('')}</div>
+        ${shown.length ? `<div class="orders">${shown.map(card).join('')}</div>`
+          : `<div class="card center" style="padding:36px 16px"><div style="font-size:2.2rem">🧾</div><p class="muted" style="margin:6px 0 0">${filter === 'activos' ? 'No tienes pedidos pendientes. Comparte tu link para recibir más.' : 'Nada por aquí.'}</p></div>`}`;
+      $('#filters').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } };
+    }
+
+    function card(o) {
+      const st = ORDER_STATUS[o.status];
+      const nextFn = NEXT[o.status];
+      const next = typeof nextFn === 'function' ? nextFn(o) : nextFn;
+      return `<article class="order ${o.status === 'nuevo' ? 'is-new' : ''}" data-id="${o.id}">
+        <div class="o-head">
+          <div><div class="o-num">#${o.number}</div><div class="small muted">${fmtTime(o.created_at)}</div></div>
+          <span class="badge ${st.badge}">${st.label}</span>
+        </div>
+        <div class="o-meta"><b>${esc(o.customer_name)}</b>${o.customer_phone ? ` · ${esc(o.customer_phone.replace(/^504/, ''))}` : ''}<br>
+          ${o.fulfillment === 'domicilio' ? `🛵 ${esc(o.address || '')}` : '🏪 Para recoger'}<br>
+          💵 ${CUSTOMER_PAY[o.payment_method] || o.payment_method}${o.note ? `<br>💬 ${esc(o.note)}` : ''}</div>
+        <div class="o-items">${o.items.map(it => `<div><b>${it.qty}×</b> ${esc(it.name)} <span class="muted">· ${money(it.line_total)}</span></div>
+          ${it.options.map(op => `<div class="sub">${esc(op.group)}: ${esc(op.choice)}</div>`).join('')}
+          ${it.note ? `<div class="sub">📝 ${esc(it.note)}</div>` : ''}`).join('')}</div>
+        <div class="o-total"><span>Total${Number(o.delivery_fee) ? ` <span class="small muted">(envío ${money(o.delivery_fee)})</span>` : ''}</span><span>${money(o.total)}</span></div>
+        <div class="o-actions">
+          ${next ? `<button class="btn btn-primary btn-sm" type="button" data-next="${next}">${NEXT_LABEL[next]}</button>` : ''}
+          <select class="input" data-status aria-label="Cambiar estado">${Object.entries(ORDER_STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+          ${o.customer_phone ? `<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/${esc(o.customer_phone)}?text=${encodeURIComponent((CUSTOMER_MSG[o.status] || CUSTOMER_MSG.confirmado)(o))}">💬 Avisar</a>` : ''}
+          <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="ticket.html?c=${esc(o.public_code)}">🧾 Ticket</a>
+        </div>
+      </article>`;
+    }
+
+    async function setStatus(id, status) {
+      const { data, error } = await db.rpc('set_order_status', { p_order_id: id, p_status: status });
+      if (error) { toast(friendlyError(error), 'bad'); render(); return; }
+      orders = orders.map(o => o.id === id ? data : o);
+      render();
+      const o = orders.find(x => x.id === id);
+      toast(`Pedido #${o.number}: ${ORDER_STATUS[status].label}`);
+    }
+
+    $('#main').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-next]');
+      if (b) setStatus(b.closest('.order').dataset.id, b.dataset.next);
+    });
+    $('#main').addEventListener('change', (e) => {
+      if (e.target.matches('[data-status]')) setStatus(e.target.closest('.order').dataset.id, e.target.value);
+    });
+  </script>
+</body>
+</html>
