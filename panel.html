@@ -311,7 +311,7 @@
       plans = plansRes.data || [];
       sub = subRes.data;
       payments = payRes.data || [];
-      const effective = effRes.data || 'vitrina';
+      const effective = effRes.data || 'gratis';
 
       $('#loading').classList.add('hidden');
       $('#dashboard').classList.remove('hidden');
@@ -442,7 +442,7 @@
 
     function renderPlan(effective) {
       const plan = plans.find(p => p.id === effective);
-      $('#planName').textContent = plan?.name || 'Vitrina';
+      $('#planName').textContent = plan?.name || 'Gratis';
       const badge = $('#planBadge'), sub2 = $('#planSub');
       $('#trialMeter').classList.add('hidden');
 
@@ -456,7 +456,7 @@
         $('#trialMeter').classList.remove('hidden');
         $('#meterFill').style.width = Math.max(4, Math.min(100, (left / 14) * 100)) + '%';
         $('#trialText').textContent = left <= 1 ? 'Tu prueba termina hoy. Elige un plan para no perder funciones.' : `Te quedan ${left} días de prueba.`;
-      } else if (activeOn && effective !== 'vitrina') {
+      } else if (activeOn && effective !== 'gratis') {
         const end = new Date(sub.current_period_end);
         const late = end < new Date();
         badge.innerHTML = late ? `<span class="badge badge-bad">Vencido · en gracia</span>` : `<span class="badge badge-ok">Activo</span>`;

@@ -119,14 +119,14 @@
       ]);
       if (p.error || c.error) { toast(friendlyError(p.error || c.error), 'bad'); return; }
       products = p.data; categories = c.data;
-      plan = (plans.data || []).find(x => x.id === (eff.data || 'vitrina'));
+      plan = (plans.data || []).find(x => x.id === (eff.data || 'gratis'));
       renderList();
     }
 
 
     function renderList() {
       const max = plan?.max_products;
-      $('#limitText').textContent = `${products.length}${max ? ' de ' + max : ''} productos · plan ${plan?.name || 'Vitrina'}`;
+      $('#limitText').textContent = `${products.length}${max ? ' de ' + max : ''} productos · plan ${plan?.name || 'Gratis'}`;
       const list = $('#list');
       if (!products.length) {
         list.innerHTML = `<div class="card empty-box"><div class="big">${icon}</div>

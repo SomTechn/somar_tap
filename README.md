@@ -33,7 +33,7 @@ supabase/migrations/  Esquema de base de datos en orden (correr 0001 y luego 000
 
 | Plan | Mensual | Anual |
 | --- | --- | --- |
-| Vitrina | Gratis | — |
+| Gratis | L0 | — |
 | Emprendedor | L199 | L1,990 |
 | Negocio | L449 (fundador L349) | L4,490 |
 | Pro | L899 | L8,990 |
@@ -45,7 +45,7 @@ Los planes viven en la tabla `plans`. La función `plan_allows(business_id, feat
 1. El comercio paga por transferencia, depósito o Tigo Money y sube el comprobante desde su panel.
 2. El monto lo calcula el servidor (`submit_payment`), no el navegador.
 3. El super-admin aprueba en `admin.html` (`approve_payment`): el plan se activa y el período se extiende desde la fecha mayor entre hoy y el vencimiento actual.
-4. Si el plan vence, hay 5 días de gracia y luego el comercio baja a Vitrina sin perder datos.
+4. Si el plan vence, hay 5 días de gracia y luego el comercio baja al plan Gratis sin perder datos.
 
 ## Cómo funciona un pedido
 
@@ -54,7 +54,7 @@ Los planes viven en la tabla `plans`. La función `plan_allows(business_id, feat
 3. Se abre WhatsApp con el pedido ya escrito para el número del negocio, con el link del ticket.
 4. El comercio ve el pedido en `pedidos.html` (si su plan incluye `pedidos_panel`) y le cambia el estado.
 
-En el plan Vitrina el pedido también se guarda (para el número y el ticket) y cuenta en las estadísticas del panel, pero la lista de pedidos se muestra solo desde Emprendedor.
+En el plan Gratis el pedido también se guarda (para el número y el ticket) y cuenta en las estadísticas del panel, pero la lista de pedidos se muestra solo desde Emprendedor.
 
 ## Hacer super-admin a un usuario
 
@@ -78,7 +78,7 @@ En Supabase → Authentication → URL Configuration, agrega tu dominio (por eje
 ## Hoja de ruta
 
 - [x] Fase 0 · Base: registro, login, planes, pagos, super-admin
-- [x] Fase 1 · Vitrina: productos, catálogo público por slug con QR, pedido por WhatsApp
+- [x] Fase 1 · Catálogo: productos, catálogo público por slug con QR, pedido por WhatsApp
 - [x] Fase 2 · Emprendedor: variantes, pedidos con estados, ticket digital
 - [ ] Fase 3 · Negocio: seguimiento en vivo, ticket térmico, roles, clientes y puntos, envíos, reportes
 - [ ] Fase 4 · Pro: pantalla de cocina, modo tótem, inventario, sucursales

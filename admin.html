@@ -78,10 +78,10 @@
     let plans = [], businesses = [], payments = [], tab = 'pending';
 
     function effectivePlan(s) {
-      if (!s) return 'vitrina';
+      if (!s) return 'gratis';
       if (s.status === 'trial' && new Date(s.trial_ends_at) > new Date()) return 'negocio';
       if (s.status === 'active' && s.current_period_end && new Date(s.current_period_end).getTime() + 5 * 86400000 > Date.now()) return s.plan_id;
-      return 'vitrina';
+      return 'gratis';
     }
     const planName = (id) => plans.find(p => p.id === id)?.name || id;
     const waLink = (n, text = '') => `https://wa.me/${n}${text ? '?text=' + encodeURIComponent(text) : ''}`;
@@ -101,7 +101,7 @@
     function renderStats() {
       const subs = businesses.map(b => b.subscriptions);
       const trial = subs.filter(s => s?.status === 'trial' && new Date(s.trial_ends_at) > new Date()).length;
-      const paying = businesses.filter(b => b.subscriptions?.status === 'active' && effectivePlan(b.subscriptions) !== 'vitrina');
+      const paying = businesses.filter(b => b.subscriptions?.status === 'active' && effectivePlan(b.subscriptions) !== 'gratis');
       const mrr = paying.reduce((sum, b) => {
         const s = b.subscriptions, plan = plans.find(x => x.id === s.plan_id);
         if (!plan) return sum;
@@ -200,7 +200,7 @@
           const s = b.subscriptions, eff = effectivePlan(s);
           const trial = s?.status === 'trial' && new Date(s.trial_ends_at) > new Date();
           const until = trial ? s.trial_ends_at : s?.current_period_end;
-          const cls = trial ? 'badge-warn' : eff === 'vitrina' ? 'badge-gray' : 'badge-ok';
+          const cls = trial ? 'badge-warn' : eff === 'gratis' ? 'badge-gray' : 'badge-ok';
           return `<tr>
             <td><b>${esc(b.name)}</b> <span class="muted small">#${b.business_code}</span><div class="small muted">/${esc(b.slug)}</div></td>
             <td>${RUBROS.find(r => r.id === b.rubro)?.icon || ''} ${esc(b.rubro)}</td>

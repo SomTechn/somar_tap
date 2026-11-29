@@ -87,7 +87,7 @@
 
     const { data: eff } = await db.rpc('effective_plan', { p_business_id: biz.id });
     const { data: plans } = await db.from('plans').select('*');
-    const plan = (plans || []).find(p => p.id === (eff || 'vitrina'));
+    const plan = (plans || []).find(p => p.id === (eff || 'gratis'));
     $('#loading').classList.add('hidden');
     $('#main').classList.remove('hidden');
 
