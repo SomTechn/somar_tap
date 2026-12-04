@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket · Somar Tap</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f766e" id="themeColor">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/app.css">
+  <style>
+    body { background: var(--brand); min-height: 100dvh; padding: 24px 14px 40px; }
+    .ticket { max-width: 400px; margin: 0 auto; background: #fff; border-radius: 18px; padding: 24px 20px 20px; box-shadow: 0 16px 40px rgba(0,0,0,.25); position: relative; }
+    .ticket::after { content: ''; position: absolute; left: 0; right: 0; bottom: -10px; height: 20px; background: radial-gradient(circle at 10px -2px, transparent 10px, #fff 11px) repeat-x; background-size: 20px 20px; }
+    .t-head { text-align: center; border-bottom: 2px dashed var(--line); padding-bottom: 14px; margin-bottom: 12px; }
+    .t-logo { width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 8px; overflow: hidden; display: grid; place-items: center; background: var(--brand); color: #fff; font-size: 1.8rem; }
+    .t-logo img { width: 100%; height: 100%; object-fit: cover; }
+    .t-head h1 { font-size: 1.3rem; margin: 0; }
+    .num { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 2px; }
+    .row-l { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; padding: 4px 0; }
+    .row-l .sub { color: var(--ink-3); font-size: .8rem; }
+    .items { border-bottom: 2px dashed var(--line); padding-bottom: 10px; margin-bottom: 10px; }
+    .total { font-size: 1.25rem; font-weight: 800; }
+    .meta { font-size: .88rem; color: var(--ink-2); border-top: 2px dashed var(--line); margin-top: 10px; padding-top: 10px; }
+    .meta div { padding: 2px 0; }
+    .pay-note { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; font-size: .85rem; margin-top: 10px; white-space: pre-line; }
+    .actions { max-width: 400px; margin: 26px auto 0; display: grid; gap: 8px; }
+    .actions .btn { background: rgba(255,255,255,.95); color: var(--ink); }
+    .center-msg { max-width: 400px; margin: 20vh auto 0; background: #fff; border-radius: 18px; padding: 28px 20px; text-align: center; }
+    @media print { body { background: #fff; padding: 0; } .ticket { box-shadow: none; } .actions { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="root" class="center-msg"><span class="row" style="justify-content:center"><span class="spinner"></span> Cargando ticket…</span></div>
+
+  <script type="module">
+    import { db } from '/assets/config.js';
+    import { esc, money, fmtTime, ORDER_STATUS, CUSTOMER_PAY } from '/assets/lib.js';
+
+    const root = document.getElementById('root');
+    const code = new URLSearchParams(location.search).get('c') || '';
+
+    const { data: t, error } = /^[0-9a-f]{12}$/.test(code)
+      ? await db.rpc('get_ticket', { p_code: code })
+      : { data: null, error: null };
+
+    if (error || !t) {
+      root.innerHTML = `<div style="font-size:2.6rem">🧾</div><h2>No encontramos este ticket</h2>
+        <p class="muted" style="margin:0">Revisa que el link esté completo.</p>`;
+    } else {
+      const b = t.business;
+      document.documentElement.style.setProperty('--brand', b.primary_color);
+      document.getElementById('themeColor').content = b.primary_color;
+      document.title = `Pedido #${t.number} · ${b.name}`;
+      const st = ORDER_STATUS[t.status] || ORDER_STATUS.nuevo;
+
+      root.className = '';
+      root.innerHTML = `
+        <article class="ticket">
+          <div class="t-head">
+            <div class="t-logo">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : '🧾'}</div>
+            <h1>${esc(b.name)}</h1>
+            <div class="num">#${t.number}</div>
+            <div class="small muted">${fmtTime(t.created_at)}</div>
+            <div style="margin-top:8px"><span class="badge ${st.badge}">${st.label}</span></div>
+          </div>
+          <div class="items">
+            ${t.items.map(it => `
+              <div class="row-l">
+                <div><b>${it.qty} x</b> ${esc(it.name)}
+                  ${it.options.map(o => `<div class="sub">• ${esc(o.group)}: ${esc(o.choice)}${Number(o.price) ? ` (+${money(o.price)})` : ''}</div>`).join('')}
+                  ${it.note ? `<div class="sub">📝 ${esc(it.note)}</div>` : ''}
+                </div>
+                <div style="white-space:nowrap">${money(it.line_total)}</div>
+              </div>`).join('')}
+          </div>
+          ${t.fulfillment === 'domicilio' ? `
+            <div class="row-l"><span>Productos</span><span>${money(t.subtotal)}</span></div>
+            <div class="row-l"><span>Envío</span><span>${Number(t.delivery_fee) ? money(t.delivery_fee) : 'A coordinar'}</span></div>` : ''}
+          <div class="row-l total"><span>Total</span><span>${money(t.total)}</span></div>
+          <div class="meta">
+            <div>👤 ${esc(t.customer_name)}</div>
+            <div>${t.fulfillment === 'domicilio' ? `🛵 A domicilio: ${esc(t.address || '')}` : '🏪 Para recoger'}</div>
+            <div>💵 Pago: ${CUSTOMER_PAY[t.payment_method] || t.payment_method}</div>
+            ${t.note ? `<div>💬 ${esc(t.note)}</div>` : ''}
+          </div>
+          ${b.payment_note && ['transferencia', 'tigo_money'].includes(t.payment_method) ? `<div class="pay-note">${esc(b.payment_note)}</div>` : ''}
+        </article>
+        <div class="actions">
+          <a class="btn btn-block" href="https://wa.me/${esc(b.whatsapp)}?text=${encodeURIComponent(`Hola, consulto por mi pedido #${t.number}`)}" target="_blank" rel="noopener">💬 Escribir a ${esc(b.name)}</a>
+          <a class="btn btn-block" href="/${esc(b.slug)}">🛍️ Volver al catálogo</a>
+        </div>`;
+    }
+  </script>
+</body>
+</html>

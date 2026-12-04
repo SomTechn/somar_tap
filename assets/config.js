@@ -15,7 +15,7 @@ export const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
 export const APP = {
   name: 'Somar Tap',
   domain: 'somartap.com',
-  supportWhatsapp: '50400000000', // ← número de soporte de Somar (sin + ni espacios)
+  supportWhatsapp: '50492431739', // ← número de soporte de Somar (sin + ni espacios)
 };
 
 // Cuentas donde los comercios pagan su plan. Edita con tus datos reales.

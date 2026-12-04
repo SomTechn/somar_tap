@@ -176,7 +176,28 @@ tr:last-child td { border-bottom: 0; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .stack > * + * { margin-top: 12px; }
 
+/* ---------- Pestañas del panel ---------- */
+.tabs { display: flex; gap: 4px; background: #eceee8; border-radius: 999px; padding: 4px; margin: 0 0 18px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.tabs a { padding: 7px 16px; border-radius: 999px; color: var(--ink-2); font-size: .9rem; white-space: nowrap; }
+.tabs a:hover { text-decoration: none; color: var(--ink); }
+.tabs a.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+
+/* ---------- Interruptor ---------- */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer; font-weight: 600; }
+.switch input { appearance: none; -webkit-appearance: none; width: 46px; height: 26px; border-radius: 99px; background: #d5d8cf; position: relative; flex: none; cursor: pointer; transition: background .15s; margin: 0; }
+.switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .15s; }
+.switch input:checked { background: var(--brand); }
+.switch input:checked::after { transform: translateX(20px); }
+.switch input:focus-visible { box-shadow: 0 0 0 3px var(--brand-soft); }
+
+/* ---------- Estadísticas ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stat { background: #fafaf7; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; }
+.stat b { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
+.stat span { font-size: .78rem; color: var(--ink-3); font-weight: 600; }
+
 @media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
   .grid-2 { grid-template-columns: 1fr; }
   .choice-grid { grid-template-columns: repeat(2, 1fr); }
   .card { padding: 16px; }

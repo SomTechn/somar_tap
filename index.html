@@ -141,7 +141,14 @@
           <p class="muted">Empieza gratis y sube de plan cuando lo necesites. Pagando el año completo te regalamos 2 meses.</p>
         </div>
         <div class="plans" id="plans"></div>
-        <p class="note">Si un plan pagado vence, tu tienda no se apaga: baja a Vitrina y sigues recibiendo pedidos por WhatsApp.</p>
+        <p class="note">Si un plan pagado vence, tu tienda no se apaga: baja al plan Gratis y sigues recibiendo pedidos por WhatsApp.</p>
+        <div class="card" style="margin-top:18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+          <div>
+            <h3 style="margin:0 0 4px">¿No tienes tiempo? Te lo dejamos listo</h3>
+            <p class="muted" style="margin:0">Nos mandas fotos y precios por WhatsApp y en 24 horas tienes tu catálogo funcionando. <b>L499, pago único.</b> Es opcional.</p>
+          </div>
+          <a class="btn btn-ghost" id="installBtn" target="_blank" rel="noopener">Pedir instalación</a>
+        </div>
       </div>
     </section>
 
@@ -164,8 +171,9 @@
   </footer>
 
   <script type="module">
-    import { db } from './assets/config.js';
+    import { db, APP } from './assets/config.js';
     import { RUBROS, money, esc } from './assets/lib.js';
+    document.getElementById('installBtn').href = `https://wa.me/${APP.supportWhatsapp}?text=${encodeURIComponent('Hola, quiero que me instalen mi catálogo en Somar Tap')}`;
 
     document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -174,14 +182,14 @@
 
     // Qué se muestra de cada plan en la página de inicio
     const PLAN_COPY = {
-      vitrina:     { for: 'Para empezar a ordenarte', items: ['Catálogo con link y QR', 'Hasta 30 productos', 'Pedido armado a tu WhatsApp', 'Plantilla según tu rubro'] },
+      gratis:      { for: 'Para empezar a ordenarte', items: ['Catálogo con link y QR', 'Hasta 30 productos', 'Pedido armado a tu WhatsApp', 'Plantilla según tu rubro'] },
       emprendedor: { for: 'Emprendedor de una persona', items: ['Hasta 200 productos', 'Tallas, colores y extras', 'Tu logo y colores, sin marca Somar', 'Pedidos guardados con estados', 'Ticket digital para el cliente'] },
       negocio:     { for: 'Negocio con empleados', items: ['Productos ilimitados', 'Seguimiento del pedido en vivo', 'Ticket impreso 58/80 mm', '3 usuarios: caja, cocina, bodega', 'Clientes, puntos y cupones', 'Envíos por zona y reportes'] },
       pro:         { for: 'Más volumen y sucursales', items: ['Todo lo de Negocio', 'Pantalla de cocina o despacho', 'Modo tótem en tablet', 'Inventario con alertas', '2 sucursales y 10 usuarios', 'Dominio propio'] },
     };
 
     const FALLBACK = [
-      { id: 'vitrina', name: 'Vitrina', price_month: 0 },
+      { id: 'gratis', name: 'Gratis', price_month: 0 },
       { id: 'emprendedor', name: 'Emprendedor', price_month: 199 },
       { id: 'negocio', name: 'Negocio', price_month: 449 },
       { id: 'pro', name: 'Pro', price_month: 899 },

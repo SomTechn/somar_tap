@@ -10,7 +10,7 @@
 -- 1. PLANES
 -- ---------------------------------------------------------------------
 create table public.plans (
-  id            text primary key,              -- vitrina | emprendedor | negocio | pro
+  id            text primary key,              -- gratis | emprendedor | negocio | pro
   name          text    not null,
   price_month   numeric(10,2) not null default 0,
   price_year    numeric(10,2) not null default 0,
@@ -22,7 +22,7 @@ create table public.plans (
 );
 
 insert into public.plans (id, name, price_month, price_year, max_products, max_users, max_branches, features, sort_order) values
-  ('vitrina',     'Vitrina',       0,    0,   30,  1,  1,
+  ('gratis',      'Gratis',       0,    0,   30,  1,  1,
      array['catalogo','pedido_whatsapp'], 1),
   ('emprendedor', 'Emprendedor',  199, 1990, 200,  1,  1,
      array['catalogo','pedido_whatsapp','marca_propia','variantes','pedidos_panel','ticket_digital'], 2),
@@ -86,7 +86,7 @@ insert into public.reserved_slugs (slug) values
 -- ---------------------------------------------------------------------
 create table public.subscriptions (
   business_id        uuid primary key references public.businesses(id) on delete cascade,
-  plan_id            text not null references public.plans(id) default 'vitrina',
+  plan_id            text not null references public.plans(id) default 'gratis',
   status             text not null default 'trial'
                      check (status in ('trial','active','expired','canceled')),
   trial_ends_at      timestamptz,
@@ -123,7 +123,7 @@ create index payments_status_idx   on public.payments(status);
 -- ---------------------------------------------------------------------
 
 -- Plan que realmente aplica hoy: prueba vigente → Negocio;
--- pagado y dentro del período + 5 días de gracia → su plan; si no → Vitrina.
+-- pagado y dentro del período + 5 días de gracia → su plan; si no → Gratis.
 create or replace function public.effective_plan(p_business_id uuid)
 returns text
 language sql stable security definer set search_path = ''
@@ -136,7 +136,7 @@ as $$
     end
     from public.subscriptions s
     where s.business_id = p_business_id
-  ), 'vitrina');
+  ), 'gratis');
 $$;
 
 create or replace function public.plan_allows(p_business_id uuid, p_feature text)
@@ -209,8 +209,8 @@ begin
   if v_biz is null then
     raise exception 'No tienes un negocio registrado' using errcode = 'P0001';
   end if;
-  if p_plan_id = 'vitrina' then
-    raise exception 'El plan Vitrina es gratis' using errcode = 'P0001';
+  if p_plan_id = 'gratis' then
+    raise exception 'El plan Gratis no tiene costo' using errcode = 'P0001';
   end if;
   if exists (select 1 from public.payments where business_id = v_biz and status = 'pendiente') then
     raise exception 'Ya tienes un pago en revisión' using errcode = 'P0001';
